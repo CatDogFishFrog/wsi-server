@@ -63,8 +63,8 @@ public sealed class PushService(IStore store, EntityWriter writer, RulesRegistry
         if (list.Count > options.PushMaxMutations)
             throw new DomainException(ErrorCodes.ValidationFailed, $"At most {options.PushMaxMutations} mutations per request",
                 new JsonObject { ["fieldErrors"] = new JsonObject { ["mutations"] = "too_many" } });
-        var mutations = new List<JsonObject>();
-        foreach (var n in list)
+        List<JsonObject> mutations = new();
+        foreach (JsonNode? n in list)
         {
             if (n is not JsonObject m || m.GuidOf("mutationId") is null)
                 throw new DomainException(ErrorCodes.ValidationFailed, "Every mutation needs a valid mutationId",
@@ -72,12 +72,12 @@ public sealed class PushService(IStore store, EntityWriter writer, RulesRegistry
             mutations.Add(m);
         }
 
-        var statuses = new Dictionary<Guid, string>();
-        var results = new JsonArray();
-        foreach (var m in mutations)
+        Dictionary<Guid, string> statuses = new();
+        JsonArray results = new();
+        foreach (JsonObject m in mutations)
         {
-            var id = m.GuidOf("mutationId")!.Value;
-            var res = await ProcessAsync(m, id, statuses, actor, ct);
+            Guid id = m.GuidOf("mutationId")!.Value;
+            JsonObject res = await ProcessAsync(m, id, statuses, actor, ct);
             statuses[id] = res.Str("status")!;
             results.Add(res);
         }
@@ -86,15 +86,15 @@ public sealed class PushService(IStore store, EntityWriter writer, RulesRegistry
 
     private async Task<JsonObject> ProcessAsync(JsonObject m, Guid id, Dictionary<Guid, string> statuses, ActorContext actor, CancellationToken ct)
     {
-        var type = m.Str("type");
-        var entityType = m.Str("entityType");
-        var entityId = m.GuidOf("id");
+        string? type = m.Str("type");
+        string? entityType = m.Str("entityType");
+        Guid? entityId = m.GuidOf("id");
         try
         {
-            var deps = m["dependsOn"] is JsonArray ? m.Guids("dependsOn") : [];
-            foreach (var dep in deps)
+            List<Guid> deps = m["dependsOn"] is JsonArray ? m.Guids("dependsOn") : [];
+            foreach (Guid dep in deps)
             {
-                var ok = statuses.TryGetValue(dep, out var st)
+                bool ok = statuses.TryGetValue(dep, out string? st)
                     ? st is "applied" or "duplicate"
                     : await store.ReadAsync(async tx => await tx.GetMutationAsync(dep) is not null, ct);
                 if (!ok)
@@ -105,7 +105,7 @@ public sealed class PushService(IStore store, EntityWriter writer, RulesRegistry
             DateTime? occurred = null;
             if (!m["occurredAt"].IsNull())
             {
-                if (!Fmt.TryParseTs(m.Str("occurredAt"), out var o))
+                if (!Fmt.TryParseTs(m.Str("occurredAt"), out DateTime o))
                     return Result(id, "rejected", null, entityType, entityId,
                         Error(ErrorCodes.ValidationFailed, "occurredAt must be a timestamp", new JsonObject
                         { ["fieldErrors"] = new JsonObject { ["occurredAt"] = "invalid_timestamp" } }));
@@ -114,26 +114,26 @@ public sealed class PushService(IStore store, EntityWriter writer, RulesRegistry
 
             return await store.WriteAsync(async tx =>
             {
-                var stored = await tx.GetMutationAsync(id);
+                StoredMutation? stored = await tx.GetMutationAsync(id);
                 if (stored is not null)
                 {
-                    var dup = (JsonObject)stored.Result.DeepClone();
+                    JsonObject dup = (JsonObject)stored.Result.DeepClone();
                     dup["status"] = "duplicate";
                     return dup;
                 }
-                var ctx = new OpContext
+                OpContext ctx = new()
                 {
                     Tx = tx, Actor = actor, OccurredAt = occurred ?? tx.Now, MutationId = id, Writer = writer, Rules = rules,
                 };
-                var entity = await ExecuteAsync(ctx, type, m);
-                var res = Result(id, "applied", entity.Rev, entity.Type, entity.Id, null);
+                Entity entity = await ExecuteAsync(ctx, type, m);
+                JsonObject res = Result(id, "applied", entity.Rev, entity.Type, entity.Id, null);
                 await tx.SaveMutationAsync(id, res);
                 return res;
             }, ct);
         }
         catch (MutationException ex)
         {
-            var res = Result(id, ex.Status, null, entityType, entityId, Error(ex.Code, ex.Message, ex.Details));
+            JsonObject res = Result(id, ex.Status, null, entityType, entityId, Error(ex.Code, ex.Message, ex.Details));
             if (ex.ConflictingFields is not null) res["conflictingFields"] = ex.ConflictingFields;
             if (ex.Current is not null) res["current"] = ex.Current;
             return res;
@@ -146,7 +146,7 @@ public sealed class PushService(IStore store, EntityWriter writer, RulesRegistry
         {
             case "upsert":
             {
-                var (et, id) = Target(m);
+                (string et, Guid id) = Target(m);
                 long? baseRev = null;
                 if (!m["baseRev"].IsNull())
                     baseRev = m.Long("baseRev") ?? throw MutationException.Validation("baseRev", "must_be_integer");
@@ -155,12 +155,12 @@ public sealed class PushService(IStore store, EntityWriter writer, RulesRegistry
             }
             case "delete":
             {
-                var (et, id) = Target(m);
+                (string et, Guid id) = Target(m);
                 return await trash.DeleteAsync(c, et, id);
             }
             case "restore":
             {
-                var (et, id) = Target(m);
+                (string et, Guid id) = Target(m);
                 return await trash.RestoreAsync(c, et, id);
             }
             case "stock":
@@ -174,9 +174,9 @@ public sealed class PushService(IStore store, EntityWriter writer, RulesRegistry
 
     private static (string, Guid) Target(JsonObject m)
     {
-        var et = m.Str("entityType");
+        string? et = m.Str("entityType");
         if (et is null || !EntityTypes.IsKnown(et)) throw MutationException.Validation("entityType", "unknown_entity_type");
-        var id = m.GuidOf("id") ?? throw MutationException.Validation("id", "invalid_uuid");
+        Guid id = m.GuidOf("id") ?? throw MutationException.Validation("id", "invalid_uuid");
         return (et, id);
     }
 
@@ -195,20 +195,20 @@ public sealed class SyncService(IStore store, InstanceInfo info, WsiOptions opti
     public async Task<JsonObject> ChangesAsync(long since, int? limit, Guid? epoch, Guid? instanceId, CancellationToken ct)
     {
         if (since < 0) throw new DomainException(ErrorCodes.BadRequest, "since must be >= 0");
-        var take = limit ?? 500;
+        int take = limit ?? 500;
         if (take < 1) throw new DomainException(ErrorCodes.BadRequest, "limit must be >= 1");
         take = Math.Min(take, options.ChangesMaxLimit);
         if ((epoch is not null && epoch != info.Epoch) || (instanceId is not null && instanceId != info.InstanceId))
             throw new DomainException(ErrorCodes.ResyncRequired, "Server epoch or instanceId differs");
         return await store.ReadAsync(async tx =>
         {
-            var latest = await tx.LatestRevAsync();
+            long latest = await tx.LatestRevAsync();
             if (since > latest) throw new DomainException(ErrorCodes.ResyncRequired, "since is ahead of the server");
-            var rows = await tx.ChangesAfterAsync(since, take + 1);
-            var more = rows.Count > take;
-            var page = rows.Take(take).ToList();
-            var changes = new JsonArray();
-            foreach (var e in page)
+            IReadOnlyList<Entity> rows = await tx.ChangesAfterAsync(since, take + 1);
+            bool more = rows.Count > take;
+            List<Entity> page = rows.Take(take).ToList();
+            JsonArray changes = new();
+            foreach (Entity e in page)
                 changes.Add(new JsonObject
                 {
                     ["entityType"] = e.Type, ["id"] = Fmt.G(e.Id), ["rev"] = e.Rev, ["deleted"] = e.Deleted || e.Purged,
@@ -224,8 +224,8 @@ public sealed class SyncService(IStore store, InstanceInfo info, WsiOptions opti
 
     public async Task<JsonObject> StatusAsync(IStatusProvider status, CancellationToken ct)
     {
-        var s = await status.GetAsync(ct);
-        var latest = await store.ReadAsync(tx => tx.LatestRevAsync(), ct);
+        StatusInfo s = await status.GetAsync(ct);
+        long latest = await store.ReadAsync(tx => tx.LatestRevAsync(), ct);
         return new JsonObject
         {
             ["counts"] = new JsonObject
@@ -259,14 +259,14 @@ public sealed class HistoryService(IStore store)
         long? beforeId = null;
         if (before is not null)
         {
-            if (!long.TryParse(before, out var b)) throw new DomainException(ErrorCodes.BadRequest, "Invalid cursor");
+            if (!long.TryParse(before, out long b)) throw new DomainException(ErrorCodes.BadRequest, "Invalid cursor");
             beforeId = b;
         }
         limit = Math.Clamp(limit, 1, 200);
-        var rows = await store.ReadAsync(tx => tx.HistoryPageAsync(entityType, entityId.Value, limit + 1, beforeId), ct);
-        var page = rows.Take(limit).ToList();
-        var entries = new JsonArray();
-        foreach (var h in page)
+        IReadOnlyList<HistoryEntry> rows = await store.ReadAsync(tx => tx.HistoryPageAsync(entityType, entityId.Value, limit + 1, beforeId), ct);
+        List<HistoryEntry> page = rows.Take(limit).ToList();
+        JsonArray entries = new();
+        foreach (HistoryEntry h in page)
             entries.Add(new JsonObject
             {
                 ["id"] = h.Id.ToString(), ["at"] = Fmt.Ts(h.At), ["deviceName"] = h.DeviceName, ["origin"] = h.Origin,
@@ -290,7 +290,7 @@ public sealed class TrashService(IStore store, IBlobGc gc, WsiOptions options)
         {
             try
             {
-                var parts = Encoding.UTF8.GetString(Convert.FromBase64String(cursor)).Split('|');
+                string[] parts = Encoding.UTF8.GetString(Convert.FromBase64String(cursor)).Split('|');
                 after = new TrashCursor(new DateTime(long.Parse(parts[0]), DateTimeKind.Utc), parts[1], Guid.Parse(parts[2]));
             }
             catch (Exception ex) when (ex is FormatException or IndexOutOfRangeException or OverflowException)
@@ -301,12 +301,12 @@ public sealed class TrashService(IStore store, IBlobGc gc, WsiOptions options)
         limit = Math.Clamp(limit, 1, 200);
         return await store.ReadAsync(async tx =>
         {
-            var rows = await tx.TrashPageAsync(entityType, limit + 1, after);
-            var page = rows.Take(limit).ToList();
-            var items = (await tx.GetManyAsync(EntityTypes.Item, page.Select(e => e.Data.GuidOf("itemId")).Where(g => g != null)
+            IReadOnlyList<Entity> rows = await tx.TrashPageAsync(entityType, limit + 1, after);
+            List<Entity> page = rows.Take(limit).ToList();
+            Dictionary<Guid, Entity> items = (await tx.GetManyAsync(EntityTypes.Item, page.Select(e => e.Data.GuidOf("itemId")).Where(g => g != null)
                 .Select(g => g!.Value).Distinct().ToList())).ToDictionary(i => i.Id);
-            var entries = new JsonArray();
-            foreach (var e in page)
+            JsonArray entries = new();
+            foreach (Entity e in page)
                 entries.Add(new JsonObject
                 {
                     ["entityType"] = e.Type, ["id"] = Fmt.G(e.Id), ["title"] = Title(e, items),
@@ -315,7 +315,7 @@ public sealed class TrashService(IStore store, IBlobGc gc, WsiOptions options)
             string? next = null;
             if (rows.Count > limit)
             {
-                var last = page[^1];
+                Entity last = page[^1];
                 next = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{(last.DeletedAt ?? last.UpdatedAt).Ticks}|{last.Type}|{last.Id}"));
             }
             return new JsonObject { ["entries"] = entries, ["nextCursor"] = next };
@@ -324,9 +324,9 @@ public sealed class TrashService(IStore store, IBlobGc gc, WsiOptions options)
 
     private static string Title(Entity e, Dictionary<Guid, Entity> items)
     {
-        foreach (var f in new[] { "name", "fileName", "title", "symbol" })
+        foreach (string f in new[] { "name", "fileName", "title", "symbol" })
             if (e.Data.Str(f) is { Length: > 0 } s) return s;
-        if (e.Data.GuidOf("itemId") is { } i && items.TryGetValue(i, out var item) && item.Data.Str("name") is { } n) return n;
+        if (e.Data.GuidOf("itemId") is { } i && items.TryGetValue(i, out Entity? item) && item.Data.Str("name") is { } n) return n;
         return $"{e.Type} {e.Id.ToString()[..8]}";
     }
 
@@ -336,7 +336,7 @@ public sealed class TrashService(IStore store, IBlobGc gc, WsiOptions options)
         if (!EntityTypes.IsKnown(entityType)) throw new DomainException(ErrorCodes.NotFound, "Unknown entity type");
         await store.WriteAsync(async tx =>
         {
-            var e = await tx.GetAsync(entityType, id);
+            Entity? e = await tx.GetAsync(entityType, id);
             if (e is null || e.Purged || !e.Deleted || !e.TrashRoot)
                 throw new DomainException(ErrorCodes.NotFound, "Entity is not in the trash");
             await PurgeGroupAsync(tx, e);
@@ -347,10 +347,10 @@ public sealed class TrashService(IStore store, IBlobGc gc, WsiOptions options)
 
     public static async Task PurgeGroupAsync(ITx tx, Entity root)
     {
-        var all = new List<Entity> { root };
+        List<Entity> all = new() { root };
         if (root.CascadeGroup is { } g)
             all.AddRange((await tx.ListByCascadeGroupAsync(g)).Where(x => !(x.Type == root.Type && x.Id == root.Id)));
-        foreach (var x in all.Where(x => x.Deleted && !x.Purged))
+        foreach (Entity x in all.Where(x => x.Deleted && !x.Purged))
         {
             x.Purged = true;
             x.Data = new JsonObject();
@@ -361,14 +361,14 @@ public sealed class TrashService(IStore store, IBlobGc gc, WsiOptions options)
     /// <summary>Background clean-up of entries older than the retention period.</summary>
     public async Task<int> CleanupAsync(CancellationToken ct)
     {
-        var cutoff = DateTime.UtcNow.AddDays(-options.TrashRetentionDays);
-        var count = 0;
+        DateTime cutoff = DateTime.UtcNow.AddDays(-options.TrashRetentionDays);
+        int count = 0;
         while (true)
         {
-            var n = await store.WriteAsync(async tx =>
+            int n = await store.WriteAsync(async tx =>
             {
-                var old = await tx.TrashOlderThanAsync(cutoff, 100);
-                foreach (var r in old) await PurgeGroupAsync(tx, r);
+                IReadOnlyList<Entity> old = await tx.TrashOlderThanAsync(cutoff, 100);
+                foreach (Entity r in old) await PurgeGroupAsync(tx, r);
                 return old.Count;
             }, ct);
             count += n;

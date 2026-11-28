@@ -97,17 +97,17 @@ public sealed class CatalogModel
             case EntityTypes.AttributeDef: if (Defs.Remove(id)) DirtyAll = true; break;
             case EntityTypes.MeasureUnit: if (Units.Remove(id)) DirtyAll = true; break;
             case EntityTypes.Project: if (Projects.Remove(id)) DirtyProjects = true; break;
-            case EntityTypes.StockEntry: if (Stock.Remove(id, out var s)) DirtyItems.Add(s.ItemId); break;
-            case EntityTypes.Instance: if (Instances.Remove(id, out var i)) DirtyItems.Add(i.ItemId); break;
-            case EntityTypes.Attachment: if (Attachments.Remove(id, out var a)) DirtyItems.Add(a.ItemId); break;
-            case EntityTypes.PurchaseLine: if (Purchases.Remove(id, out var p)) DirtyItems.Add(p.ItemId); break;
-            case EntityTypes.ProjectLine: if (Lines.Remove(id, out var l)) DirtyItems.Add(l.ItemId); break;
+            case EntityTypes.StockEntry: if (Stock.Remove(id, out StockRec? s)) DirtyItems.Add(s.ItemId); break;
+            case EntityTypes.Instance: if (Instances.Remove(id, out InstRec? i)) DirtyItems.Add(i.ItemId); break;
+            case EntityTypes.Attachment: if (Attachments.Remove(id, out AttRec? a)) DirtyItems.Add(a.ItemId); break;
+            case EntityTypes.PurchaseLine: if (Purchases.Remove(id, out PurRec? p)) DirtyItems.Add(p.ItemId); break;
+            case EntityTypes.ProjectLine: if (Lines.Remove(id, out LineRec? l)) DirtyItems.Add(l.ItemId); break;
         }
     }
 
     private void Put(Entity e)
     {
-        var d = e.Data;
+        JsonObject d = e.Data;
         switch (e.Type)
         {
             case EntityTypes.Item:
@@ -129,9 +129,9 @@ public sealed class CatalogModel
                 break;
             case EntityTypes.AttributeDef:
             {
-                var labels = new Dictionary<Guid, string>();
+                Dictionary<Guid, string> labels = new();
                 if (d["options"] is JsonArray opts)
-                    foreach (var o in opts.OfType<JsonObject>())
+                    foreach (JsonObject o in opts.OfType<JsonObject>())
                         if (o.GuidOf("id") is { } oid) labels[oid] = o.Str("label") ?? "";
                 Defs[e.Id] = new DefRec(e.Id, d.Str("dataType") ?? "text", labels);
                 DirtyAll = true;
@@ -177,14 +177,14 @@ public sealed class CatalogModel
 
     private static ItemRec ToItem(Entity e)
     {
-        var d = e.Data;
-        var attrs = new List<(Guid, JsonObject)>();
+        JsonObject d = e.Data;
+        List<(Guid, JsonObject)> attrs = new();
         if (d["attributes"] is JsonObject ao)
-            foreach (var kv in ao)
-                if (kv.Value is JsonObject v && Guid.TryParse(kv.Key, out var g)) attrs.Add((g, (JsonObject)v.DeepClone()));
-        var cf = new List<(string, string)>();
+            foreach (KeyValuePair<string, JsonNode?> kv in ao)
+                if (kv.Value is JsonObject v && Guid.TryParse(kv.Key, out Guid g)) attrs.Add((g, (JsonObject)v.DeepClone()));
+        List<(string, string)> cf = new();
         if (d["customFields"] is JsonArray ca)
-            foreach (var o in ca.OfType<JsonObject>()) cf.Add((o.Str("name") ?? "", o.Str("value") ?? ""));
+            foreach (JsonObject o in ca.OfType<JsonObject>()) cf.Add((o.Str("name") ?? "", o.Str("value") ?? ""));
         return new ItemRec
         {
             Id = e.Id, Name = d.Str("name") ?? "", Aliases = d.Strings("aliases").ToArray(), CategoryId = d.GuidOf("categoryId"),
@@ -197,10 +197,10 @@ public sealed class CatalogModel
 
     public async Task LoadAllAsync(IStore store, CancellationToken ct)
     {
-        foreach (var type in TrackedTypes)
+        foreach (string type in TrackedTypes)
         {
-            var list = await store.ReadAsync(tx => tx.ListAsync(type), ct);
-            foreach (var e in list) Apply(type, e.Id, e);
+            IReadOnlyList<Entity> list = await store.ReadAsync(tx => tx.ListAsync(type), ct);
+            foreach (Entity e in list) Apply(type, e.Id, e);
         }
     }
 }

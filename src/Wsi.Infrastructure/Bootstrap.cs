@@ -14,28 +14,28 @@ public sealed class MigrationRunner(NpgsqlDataSource dataSource, ILogger<Migrati
 
     public async Task<IReadOnlyList<string>> RunAsync(CancellationToken ct)
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         await Exec(conn, "SELECT pg_advisory_lock(" + LockKey + ")", ct);
-        var applied = new List<string>();
+        List<string> applied = new();
         try
         {
             await Exec(conn, "CREATE TABLE IF NOT EXISTS schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())", ct);
-            var done = new HashSet<string>();
-            await using (var cmd = new NpgsqlCommand("SELECT version FROM schema_migrations", conn))
-            await using (var r = await cmd.ExecuteReaderAsync(ct))
+            HashSet<string> done = new();
+            await using (NpgsqlCommand cmd = new("SELECT version FROM schema_migrations", conn))
+            await using (NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct))
                 while (await r.ReadAsync(ct)) done.Add(r.GetString(0));
 
-            var asm = Assembly.GetExecutingAssembly();
-            var scripts = asm.GetManifestResourceNames().Where(n => n.EndsWith(".sql", StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal);
-            foreach (var res in scripts)
+            Assembly asm = Assembly.GetExecutingAssembly();
+            IOrderedEnumerable<string> scripts = asm.GetManifestResourceNames().Where(n => n.EndsWith(".sql", StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal);
+            foreach (string res in scripts)
             {
-                var version = res[(res.LastIndexOf("Migrations.", StringComparison.Ordinal) + "Migrations.".Length)..];
+                string version = res[(res.LastIndexOf("Migrations.", StringComparison.Ordinal) + "Migrations.".Length)..];
                 if (done.Contains(version)) continue;
-                using var reader = new StreamReader(asm.GetManifestResourceStream(res)!);
-                var sql = await reader.ReadToEndAsync(ct);
-                await using var tx = await conn.BeginTransactionAsync(ct);
-                await using (var cmd = new NpgsqlCommand(sql, conn, tx)) await cmd.ExecuteNonQueryAsync(ct);
-                await using (var rec = new NpgsqlCommand("INSERT INTO schema_migrations (version) VALUES ($1)", conn, tx))
+                using StreamReader reader = new(asm.GetManifestResourceStream(res)!);
+                string sql = await reader.ReadToEndAsync(ct);
+                await using NpgsqlTransaction tx = await conn.BeginTransactionAsync(ct);
+                await using (NpgsqlCommand cmd = new(sql, conn, tx)) await cmd.ExecuteNonQueryAsync(ct);
+                await using (NpgsqlCommand rec = new("INSERT INTO schema_migrations (version) VALUES ($1)", conn, tx))
                 {
                     rec.Parameters.Add(new NpgsqlParameter { Value = version });
                     await rec.ExecuteNonQueryAsync(ct);
@@ -54,16 +54,16 @@ public sealed class MigrationRunner(NpgsqlDataSource dataSource, ILogger<Migrati
 
     public async Task<IReadOnlyList<string>> AppliedAsync(CancellationToken ct)
     {
-        var list = new List<string>();
-        await using var cmd = dataSource.CreateCommand("SELECT version FROM schema_migrations ORDER BY version");
-        await using var r = await cmd.ExecuteReaderAsync(ct);
+        List<string> list = new();
+        await using NpgsqlCommand cmd = dataSource.CreateCommand("SELECT version FROM schema_migrations ORDER BY version");
+        await using NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct)) list.Add(r.GetString(0));
         return list;
     }
 
     private static async Task Exec(NpgsqlConnection c, string sql, CancellationToken ct)
     {
-        await using var cmd = new NpgsqlCommand(sql, c);
+        await using NpgsqlCommand cmd = new(sql, c);
         await cmd.ExecuteNonQueryAsync(ct);
     }
 }
@@ -79,16 +79,16 @@ public sealed class EpochFile(WsiOptions options)
     public (string? Epoch, long? Watermark) Read()
     {
         if (!File.Exists(PathOf)) return (null, null);
-        var lines = File.ReadAllLines(PathOf);
-        var epoch = lines.Length > 0 && lines[0].Trim().Length > 0 ? lines[0].Trim() : null;
-        long? mark = lines.Length > 1 && long.TryParse(lines[1].Trim(), out var m) ? m : null;
+        string[] lines = File.ReadAllLines(PathOf);
+        string? epoch = lines.Length > 0 && lines[0].Trim().Length > 0 ? lines[0].Trim() : null;
+        long? mark = lines.Length > 1 && long.TryParse(lines[1].Trim(), out long m) ? m : null;
         return (epoch, mark);
     }
 
     public void Write(Guid epoch, long watermark)
     {
         Directory.CreateDirectory(options.FilesDir);
-        var tmp = PathOf + ".tmp";
+        string tmp = PathOf + ".tmp";
         File.WriteAllText(tmp, Fmt.G(epoch) + "\n" + watermark + "\n");
         File.Move(tmp, PathOf, true);
     }
@@ -99,17 +99,17 @@ public sealed class InstanceBootstrap(IStore store, InstanceInfo info, EpochFile
 {
     public async Task RunAsync(CancellationToken ct)
     {
-        var (fileEpoch, watermark) = epochFile.Read();
-        var latest = await store.WriteAsync(async tx =>
+        (string? fileEpoch, long? watermark) = epochFile.Read();
+        long latest = await store.WriteAsync(async tx =>
         {
-            var instance = await tx.GetMetaAsync("instance_id");
+            string? instance = await tx.GetMetaAsync("instance_id");
             if (instance is null)
             {
                 instance = Fmt.G(Guid.NewGuid());
                 await tx.SetMetaAsync("instance_id", instance);
             }
-            var dbEpoch = await tx.GetMetaAsync("epoch");
-            var latestRev = await tx.LatestRevAsync();
+            string? dbEpoch = await tx.GetMetaAsync("epoch");
+            long latestRev = await tx.LatestRevAsync();
             string epoch;
             if (dbEpoch is null)
             {
@@ -151,12 +151,12 @@ public sealed class EpochWatermarkService(IStore store, InstanceInfo info, Epoch
     {
         await base.StopAsync(ct);
         try { await FlushAsync(CancellationToken.None); }
-        catch (Exception ex) when (ex is IOException or Npgsql.NpgsqlException) { log.LogWarning(ex, "Could not update the epoch file on shutdown"); }
+        catch (Exception ex) when (ex is IOException or NpgsqlException) { log.LogWarning(ex, "Could not update the epoch file on shutdown"); }
     }
 
     private async Task FlushAsync(CancellationToken ct)
     {
-        var latest = await store.ReadAsync(tx => tx.LatestRevAsync(), ct);
+        long latest = await store.ReadAsync(tx => tx.LatestRevAsync(), ct);
         if (latest == _written) return;
         epochFile.Write(info.Epoch, latest);
         _written = latest;

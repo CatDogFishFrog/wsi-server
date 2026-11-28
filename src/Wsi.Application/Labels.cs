@@ -38,31 +38,31 @@ public sealed class LabelService(IStore store, ILabelRenderer renderer)
 
     public static LabelLayout ParseLayout(JsonObject? o)
     {
-        var errors = new Dictionary<string, string>();
+        Dictionary<string, string> errors = new();
         if (o is null) throw Invalid("layout", "required");
         double Num(string key, double? def = null, double min = 0)
         {
             if (o[key].IsNull()) { if (def is { } d) return d; errors[key] = "required"; return 0; }
-            if (o[key] is JsonValue v && v.TryGetValue<double>(out var x) && x >= min && x <= 1000) return x;
+            if (o[key] is JsonValue v && v.TryGetValue<double>(out double x) && x >= min && x <= 1000) return x;
             errors[key] = "invalid_number";
             return 0;
         }
         int Int(string key, int def)
         {
             if (o[key].IsNull()) { if (def < 0) errors[key] = "required"; return def; }
-            if (o[key] is JsonValue v && v.TryGetValue<int>(out var x) && x >= 1 && x <= 100) return x;
+            if (o[key] is JsonValue v && v.TryGetValue<int>(out int x) && x >= 1 && x <= 100) return x;
             errors[key] = "invalid_integer";
             return def;
         }
-        var mode = o.Str("mode");
+        string? mode = o.Str("mode");
         if (mode is not ("sheet" or "roll")) errors["mode"] = "invalid_value";
-        var roll = mode == "roll";
-        var page = o.Str("pageSize") ?? "A4";
+        bool roll = mode == "roll";
+        string page = o.Str("pageSize") ?? "A4";
         if (!roll && page is not ("A4" or "Letter")) errors["pageSize"] = "invalid_value";
-        var w = Num("labelWidthMm", min: 1);
-        var h = Num("labelHeightMm", min: 1);
-        var qr = Num("qrSizeMm");
-        var layout = new LabelLayout
+        double w = Num("labelWidthMm", min: 1);
+        double h = Num("labelHeightMm", min: 1);
+        double qr = Num("qrSizeMm");
+        LabelLayout layout = new()
         {
             Roll = roll, PageWidthMm = page == "Letter" ? 215.9 : 210, PageHeightMm = page == "Letter" ? 279.4 : 297,
             LabelWidthMm = w, LabelHeightMm = h, QrSizeMm = qr,
@@ -73,14 +73,14 @@ public sealed class LabelService(IStore store, ILabelRenderer renderer)
         };
         if (errors.Count > 0) throw Invalid("layout", errors);
         if (qr < LabelLayout.MinQrMm) throw Invalid("qrSizeMm", $"must_be_at_least_{LabelLayout.MinQrMm}");
-        var need = qr + 2 * LabelLayout.PaddingMm;
+        double need = qr + 2 * LabelLayout.PaddingMm;
         if (need > h || need > w)
             throw Invalid("qrSizeMm", "qr_does_not_fit_label", $"QR code of {qr} mm does not fit a {w}x{h} mm label");
         if (w - need < 8) throw Invalid("qrSizeMm", "no_room_for_text", "No room for text next to the QR code");
         if (!roll)
         {
-            var gridW = layout.MarginLeftMm + layout.Columns * w + (layout.Columns - 1) * layout.GapXMm;
-            var gridH = layout.MarginTopMm + layout.Rows * h + (layout.Rows - 1) * layout.GapYMm;
+            double gridW = layout.MarginLeftMm + layout.Columns * w + (layout.Columns - 1) * layout.GapXMm;
+            double gridH = layout.MarginTopMm + layout.Rows * h + (layout.Rows - 1) * layout.GapYMm;
             if (gridW > layout.PageWidthMm + 0.01 || gridH > layout.PageHeightMm + 0.01)
                 throw Invalid("layout", "grid_does_not_fit_page", $"The label grid ({gridW:0.#}x{gridH:0.#} mm) does not fit the {page} page");
         }
@@ -92,15 +92,15 @@ public sealed class LabelService(IStore store, ILabelRenderer renderer)
 
     private static DomainException Invalid(string field, Dictionary<string, string> errors)
     {
-        var fe = new JsonObject();
-        foreach (var kv in errors) fe[kv.Key] = kv.Value;
+        JsonObject fe = new();
+        foreach (KeyValuePair<string, string> kv in errors) fe[kv.Key] = kv.Value;
         return new DomainException(ErrorCodes.ValidationFailed, "Invalid label layout", new JsonObject { ["fieldErrors"] = fe });
     }
 
     public async Task<byte[]> RenderAsync(JsonObject request, CancellationToken ct)
     {
-        var layout = ParseLayout(request.Obj("layout"));
-        var copies = 1;
+        LabelLayout layout = ParseLayout(request.Obj("layout"));
+        int copies = 1;
         if (!request["copies"].IsNull())
         {
             if (request["copies"] is not JsonValue cv || !cv.TryGetValue<int>(out copies) || copies < 1 || copies > MaxCopies)
@@ -110,28 +110,28 @@ public sealed class LabelService(IStore store, ILabelRenderer renderer)
             throw Invalid("targets", "must_have_1_to_500_items");
         if (targets.Count * copies > MaxLabels) throw Invalid("copies", "too_many_labels");
 
-        var labels = await store.ReadAsync(async tx =>
+        List<LabelContent> labels = await store.ReadAsync(async tx =>
         {
-            var list = new List<LabelContent>();
-            foreach (var t in targets)
+            List<LabelContent> list = new();
+            foreach (JsonNode? t in targets)
             {
                 if (t is not JsonObject to) throw Invalid("targets", "must_be_objects");
-                var kind = to.Str("kind");
-                var type = kind switch { "location" => EntityTypes.Location, "project" => EntityTypes.Project, "item" => EntityTypes.Item, _ => null };
+                string? kind = to.Str("kind");
+                string? type = kind switch { "location" => EntityTypes.Location, "project" => EntityTypes.Project, "item" => EntityTypes.Item, _ => null };
                 if (type is null) throw Invalid("targets", "invalid_kind");
-                var id = to.GuidOf("id") ?? throw Invalid("targets", "invalid_id");
-                var e = await tx.GetAsync(type, id);
+                Guid id = to.GuidOf("id") ?? throw Invalid("targets", "invalid_id");
+                Entity? e = await tx.GetAsync(type, id);
                 if (e is null || !e.Live) throw new DomainException(ErrorCodes.ReferenceNotFound, $"{kind} {id} does not exist");
                 if (e.ShortCode is null) throw Invalid("targets", "no_short_code", $"{kind} {id} has no shortCode");
                 string? path = null;
                 if (type == EntityTypes.Location && layout.ShowPath)
                 {
-                    var parts = new List<string>();
-                    var cur = e.Data.GuidOf("parentId");
-                    var guard = 0;
+                    List<string> parts = new();
+                    Guid? cur = e.Data.GuidOf("parentId");
+                    int guard = 0;
                     while (cur is not null && guard++ < 1000)
                     {
-                        var p = await tx.GetAsync(EntityTypes.Location, cur.Value);
+                        Entity? p = await tx.GetAsync(EntityTypes.Location, cur.Value);
                         if (p is null) break;
                         parts.Add(p.Data.Str("name") ?? "");
                         cur = p.Data.GuidOf("parentId");
@@ -144,8 +144,8 @@ public sealed class LabelService(IStore store, ILabelRenderer renderer)
             return list;
         }, ct);
 
-        var all = new List<LabelContent>();
-        foreach (var l in labels) for (var i = 0; i < copies; i++) all.Add(l);
+        List<LabelContent> all = new();
+        foreach (LabelContent l in labels) for (int i = 0; i < copies; i++) all.Add(l);
         return renderer.Render(all, layout);
     }
 }

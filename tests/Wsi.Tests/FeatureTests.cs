@@ -12,10 +12,10 @@ public class SearchApiVectorTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Appendix_A_vectors_hold_through_the_http_api()
     {
-        var api = await server.LoginAsync();
-        var tag = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid tag = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("tag", tag, JsonX.Parse("{\"name\":\"wifi\"}")));
-        var ids = new Dictionary<string, Guid>
+        Dictionary<string, Guid> ids = new()
         {
             ["I1"] = await api.NewItemAsync("ESP32-C3 SuperMini", extra: JsonX.Parse($"{{\"tagIds\":[\"{tag}\"]}}")),
             ["I2"] = await api.NewItemAsync("ESP8266 NodeMCU"),
@@ -23,16 +23,16 @@ public class SearchApiVectorTests(TestServer server) : IClassFixture<TestServer>
             ["I4"] = await api.NewItemAsync("Термоусадка 3 мм чорна", extra: JsonX.Parse("{\"aliases\":[\"heat shrink\"]}")),
             ["I5"] = await api.NewItemAsync("Резистор 10 кОм 0603"),
         };
-        var byId = ids.ToDictionary(kv => kv.Value, kv => kv.Key);
-        var cases = new (string Query, string Expected)[]
+        Dictionary<Guid, string> byId = ids.ToDictionary(kv => kv.Value, kv => kv.Key);
+        (string Query, string Expected)[] cases = new (string Query, string Expected)[]
         {
             ("esp32", "I1"), ("esp", "I1,I2"), ("есп32", "I1"), ("4s 30a", "I3"), ("термоусадка", "I4"), ("termousadka", "I4"),
             ("термоусодка", "I4"), ("heat shrink", "I4"), ("resistor", "I5"), ("esp32 мм", ""), ("захисту", "I3"),
         };
-        foreach (var (query, expected) in cases)
+        foreach ((string query, string expected) in cases)
         {
-            var res = await api.PostOkAsync("/api/v1/search/items", JsonX.Parse($"{{\"query\":{{\"text\":\"{query}\"}}}}"));
-            var got = string.Join(",", res.Arr("hits")!.Cast<JsonObject>().Select(h => byId[Guid.Parse(h.Str("itemId")!)]));
+            JsonObject res = await api.PostOkAsync("/api/v1/search/items", JsonX.Parse($"{{\"query\":{{\"text\":\"{query}\"}}}}"));
+            string got = string.Join(",", res.Arr("hits")!.Cast<JsonObject>().Select(h => byId[Guid.Parse(h.Str("itemId")!)]));
             Assert.Equal(expected, got);
             Assert.Equal(res.Arr("hits")!.Count, res.Long("total"));
         }
@@ -41,12 +41,12 @@ public class SearchApiVectorTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Changes_are_visible_to_search_immediately()
     {
-        var api = await server.LoginAsync();
-        var id = await api.NewItemAsync("Унікальнийпошуковийтермін");
-        var found = await api.PostOkAsync("/api/v1/search/items", JsonX.Parse("{\"query\":{\"text\":\"унікальнийпошуковийтермін\"}}"));
+        Api api = await server.LoginAsync();
+        Guid id = await api.NewItemAsync("Унікальнийпошуковийтермін");
+        JsonObject found = await api.PostOkAsync("/api/v1/search/items", JsonX.Parse("{\"query\":{\"text\":\"унікальнийпошуковийтермін\"}}"));
         Assert.Equal(1, found.Long("total"));
         await api.AppliedAsync(Api.Delete("item", id));
-        var gone = await api.PostOkAsync("/api/v1/search/items", JsonX.Parse("{\"query\":{\"text\":\"унікальнийпошуковийтермін\"}}"));
+        JsonObject gone = await api.PostOkAsync("/api/v1/search/items", JsonX.Parse("{\"query\":{\"text\":\"унікальнийпошуковийтермін\"}}"));
         Assert.Equal(0, gone.Long("total"));
         await api.AppliedAsync(Api.Restore("item", id));
         Assert.Equal(1, (await api.PostOkAsync("/api/v1/search/items", JsonX.Parse("{\"query\":{\"text\":\"унікальнийпошуковийтермін\"}}"))).Long("total"));
@@ -59,22 +59,22 @@ public class SearchFilterTests(TestServer server) : IClassFixture<TestServer>
 
     private static async Task<List<Guid>> Query(Api api, string queryJson, string extra = "")
     {
-        var res = await api.PostOkAsync("/api/v1/search/items", J($"{{\"query\":{queryJson}{extra}}}"));
+        JsonObject res = await api.PostOkAsync("/api/v1/search/items", J($"{{\"query\":{queryJson}{extra}}}"));
         return res.Arr("hits")!.Cast<JsonObject>().Select(h => Guid.Parse(h.Str("itemId")!)).ToList();
     }
 
     [Fact]
     public async Task Category_filter_includes_subcategories_unless_disabled()
     {
-        var api = await server.LoginAsync();
-        var root = await api.NewCategoryAsync("Фільтр-корінь");
-        var child = await api.NewCategoryAsync("Фільтр-дитина", root);
-        var inRoot = await api.NewItemAsync("Кат корінь", extra: J($"{{\"categoryId\":\"{root}\"}}"));
-        var inChild = await api.NewItemAsync("Кат дитина", extra: J($"{{\"categoryId\":\"{child}\"}}"));
-        var none = await api.NewItemAsync("Кат нема");
-        var all = await Query(api, $"{{\"categoryIds\":[\"{root}\"]}}");
+        Api api = await server.LoginAsync();
+        Guid root = await api.NewCategoryAsync("Фільтр-корінь");
+        Guid child = await api.NewCategoryAsync("Фільтр-дитина", root);
+        Guid inRoot = await api.NewItemAsync("Кат корінь", extra: J($"{{\"categoryId\":\"{root}\"}}"));
+        Guid inChild = await api.NewItemAsync("Кат дитина", extra: J($"{{\"categoryId\":\"{child}\"}}"));
+        Guid none = await api.NewItemAsync("Кат нема");
+        List<Guid> all = await Query(api, $"{{\"categoryIds\":[\"{root}\"]}}");
         Assert.Equal(new[] { inRoot, inChild }.OrderBy(x => x), all.OrderBy(x => x));
-        var only = await Query(api, $"{{\"categoryIds\":[\"{root}\"],\"includeSubcategories\":false}}");
+        List<Guid> only = await Query(api, $"{{\"categoryIds\":[\"{root}\"],\"includeSubcategories\":false}}");
         Assert.Equal(new[] { inRoot }, only);
         Assert.Contains(none, await Query(api, "{\"hasCategory\":false}"));
         Assert.DoesNotContain(inRoot, await Query(api, "{\"hasCategory\":false}"));
@@ -83,24 +83,24 @@ public class SearchFilterTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Stock_modes_filter_by_derived_totals()
     {
-        var api = await server.LoginAsync();
-        var loc = await api.NewLocationAsync("Склад фільтрів");
-        var low = await api.NewItemAsync("Мало", extra: J("{\"minStock\":\"5\"}"));
-        var plenty = await api.NewItemAsync("Багато", extra: J("{\"minStock\":\"5\"}"));
-        var empty = await api.NewItemAsync("Порожній");
-        var negative = await api.NewItemAsync("Мінусовий");
-        var incoming = await api.NewItemAsync("Очікуваний");
+        Api api = await server.LoginAsync();
+        Guid loc = await api.NewLocationAsync("Склад фільтрів");
+        Guid low = await api.NewItemAsync("Мало", extra: J("{\"minStock\":\"5\"}"));
+        Guid plenty = await api.NewItemAsync("Багато", extra: J("{\"minStock\":\"5\"}"));
+        Guid empty = await api.NewItemAsync("Порожній");
+        Guid negative = await api.NewItemAsync("Мінусовий");
+        Guid incoming = await api.NewItemAsync("Очікуваний");
         await api.AppliedAsync(Api.Stock(low, "in", "3", to: loc, reason: "other"));
         await api.AppliedAsync(Api.Stock(plenty, "in", "50", to: loc, reason: "other"));
         await api.AppliedAsync(Api.Stock(negative, "out", "2", from: loc, reason: "lost"));
         await api.AppliedAsync(Api.Upsert("purchaseLine", Guid.NewGuid(), J($"{{\"itemId\":\"{incoming}\",\"quantity\":\"4\",\"status\":\"ordered\"}}")));
 
-        var lowHits = await Query(api, "{\"stock\":\"low\"}");
+        List<Guid> lowHits = await Query(api, "{\"stock\":\"low\"}");
         Assert.Contains(low, lowHits);
         Assert.DoesNotContain(plenty, lowHits);
         Assert.Contains(empty, await Query(api, "{\"stock\":\"out_of_stock\"}")); // no minStock set -> not low
         Assert.DoesNotContain(empty, lowHits);
-        var inStock = await Query(api, "{\"stock\":\"in_stock\"}");
+        List<Guid> inStock = await Query(api, "{\"stock\":\"in_stock\"}");
         Assert.Contains(plenty, inStock);
         Assert.DoesNotContain(negative, inStock);
         Assert.Equal(new[] { negative }, await Query(api, "{\"stock\":\"negative\"}"));
@@ -110,15 +110,15 @@ public class SearchFilterTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Location_and_tag_filters()
     {
-        var api = await server.LoginAsync();
-        var shelf = await api.NewLocationAsync("Полиця фільтр");
-        var box = await api.NewLocationAsync("Коробка фільтр", shelf);
-        var t1 = Guid.NewGuid();
-        var t2 = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid shelf = await api.NewLocationAsync("Полиця фільтр");
+        Guid box = await api.NewLocationAsync("Коробка фільтр", shelf);
+        Guid t1 = Guid.NewGuid();
+        Guid t2 = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("tag", t1, J("{\"name\":\"фільтр-тег-1\"}")));
         await api.AppliedAsync(Api.Upsert("tag", t2, J("{\"name\":\"фільтр-тег-2\"}")));
-        var a = await api.NewItemAsync("Лок A", extra: J($"{{\"tagIds\":[\"{t1}\",\"{t2}\"]}}"));
-        var b = await api.NewItemAsync("Лок B", extra: J($"{{\"tagIds\":[\"{t1}\"]}}"));
+        Guid a = await api.NewItemAsync("Лок A", extra: J($"{{\"tagIds\":[\"{t1}\",\"{t2}\"]}}"));
+        Guid b = await api.NewItemAsync("Лок B", extra: J($"{{\"tagIds\":[\"{t1}\"]}}"));
         await api.AppliedAsync(Api.Stock(a, "in", "1", to: box, reason: "other"));
         Assert.Equal(new[] { a }, await Query(api, $"{{\"locationIds\":[\"{shelf}\"]}}"));
         Assert.Empty(await Query(api, $"{{\"locationIds\":[\"{shelf}\"],\"includeSublocations\":false}}"));
@@ -131,21 +131,21 @@ public class SearchFilterTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Attribute_range_uses_unit_conversion_and_enum_in_filters()
     {
-        var api = await server.LoginAsync();
-        var cat = await api.NewCategoryAsync("Резистори фільтр");
-        var dim = (await api.LiveAsync("dimension")).First(d => d.Str("name") == "Опір").GuidOf("id")!.Value;
-        var units = await api.LiveAsync("measureUnit");
-        var kohm = units.First(u => u.Str("symbol") == "kΩ").GuidOf("id")!.Value;
-        var ohm = units.First(u => u.Str("symbol") == "Ω").GuidOf("id")!.Value;
-        var defR = Guid.NewGuid();
-        var defT = Guid.NewGuid();
-        var o1 = Guid.NewGuid();
-        var o2 = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid cat = await api.NewCategoryAsync("Резистори фільтр");
+        Guid dim = (await api.LiveAsync("dimension")).First(d => d.Str("name") == "Опір").GuidOf("id")!.Value;
+        List<JsonObject> units = await api.LiveAsync("measureUnit");
+        Guid kohm = units.First(u => u.Str("symbol") == "kΩ").GuidOf("id")!.Value;
+        Guid ohm = units.First(u => u.Str("symbol") == "Ω").GuidOf("id")!.Value;
+        Guid defR = Guid.NewGuid();
+        Guid defT = Guid.NewGuid();
+        Guid o1 = Guid.NewGuid();
+        Guid o2 = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("attributeDef", defR, J($"{{\"categoryId\":\"{cat}\",\"name\":\"Опір\",\"dataType\":\"number\",\"dimensionId\":\"{dim}\",\"sortOrder\":1}}")));
         await api.AppliedAsync(Api.Upsert("attributeDef", defT, J($"{{\"categoryId\":\"{cat}\",\"name\":\"Тип\",\"dataType\":\"enum\",\"options\":[{{\"id\":\"{o1}\",\"label\":\"плівка\",\"sortOrder\":1}},{{\"id\":\"{o2}\",\"label\":\"дріт\",\"sortOrder\":2}}],\"sortOrder\":2}}")));
-        var r47k = await api.NewItemAsync("R 4.7k", extra: J($"{{\"categoryId\":\"{cat}\",\"attributes\":{{\"{defR}\":{{\"amount\":\"4.7\",\"unitId\":\"{kohm}\"}},\"{defT}\":{{\"optionId\":\"{o1}\"}}}}}}"));
-        var r220 = await api.NewItemAsync("R 220", extra: J($"{{\"categoryId\":\"{cat}\",\"attributes\":{{\"{defR}\":{{\"amount\":\"220\",\"unitId\":\"{ohm}\"}},\"{defT}\":{{\"optionId\":\"{o2}\"}}}}}}"));
-        var rNone = await api.NewItemAsync("R без опору", extra: J($"{{\"categoryId\":\"{cat}\"}}"));
+        Guid r47k = await api.NewItemAsync("R 4.7k", extra: J($"{{\"categoryId\":\"{cat}\",\"attributes\":{{\"{defR}\":{{\"amount\":\"4.7\",\"unitId\":\"{kohm}\"}},\"{defT}\":{{\"optionId\":\"{o1}\"}}}}}}"));
+        Guid r220 = await api.NewItemAsync("R 220", extra: J($"{{\"categoryId\":\"{cat}\",\"attributes\":{{\"{defR}\":{{\"amount\":\"220\",\"unitId\":\"{ohm}\"}},\"{defT}\":{{\"optionId\":\"{o2}\"}}}}}}"));
+        Guid rNone = await api.NewItemAsync("R без опору", extra: J($"{{\"categoryId\":\"{cat}\"}}"));
 
         Assert.Equal(new[] { r47k }, await Query(api, $"{{\"categoryIds\":[\"{cat}\"],\"attributes\":[{{\"attributeDefId\":\"{defR}\",\"op\":\"range\",\"min\":\"1\",\"unitId\":\"{kohm}\"}}]}}"));
         Assert.Equal(new[] { r220 }, await Query(api, $"{{\"categoryIds\":[\"{cat}\"],\"attributes\":[{{\"attributeDefId\":\"{defR}\",\"op\":\"range\",\"max\":\"1\",\"unitId\":\"{kohm}\"}}]}}"));
@@ -153,23 +153,23 @@ public class SearchFilterTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal(new[] { r220 }, await Query(api, $"{{\"attributes\":[{{\"attributeDefId\":\"{defT}\",\"op\":\"in\",\"optionIds\":[\"{o2}\"]}}]}}"));
         Assert.Equal(new[] { r47k }, await Query(api, $"{{\"attributes\":[{{\"attributeDefId\":\"{defR}\",\"op\":\"eq\",\"value\":\"4700\",\"unitId\":\"{ohm}\"}}]}}"));
         // sorting by attribute: numeric by base value, items without the attribute last
-        var asc = await Query(api, $"{{\"categoryIds\":[\"{cat}\"],\"sort\":[{{\"field\":\"attribute\",\"attributeDefId\":\"{defR}\",\"dir\":\"asc\"}}]}}");
+        List<Guid> asc = await Query(api, $"{{\"categoryIds\":[\"{cat}\"],\"sort\":[{{\"field\":\"attribute\",\"attributeDefId\":\"{defR}\",\"dir\":\"asc\"}}]}}");
         Assert.Equal(new[] { r220, r47k, rNone }, asc);
-        var desc = await Query(api, $"{{\"categoryIds\":[\"{cat}\"],\"sort\":[{{\"field\":\"attribute\",\"attributeDefId\":\"{defR}\",\"dir\":\"desc\"}}]}}");
+        List<Guid> desc = await Query(api, $"{{\"categoryIds\":[\"{cat}\"],\"sort\":[{{\"field\":\"attribute\",\"attributeDefId\":\"{defR}\",\"dir\":\"desc\"}}]}}");
         Assert.Equal(new[] { r47k, r220, rNone }, desc);
     }
 
     [Fact]
     public async Task Sorting_is_natural_and_paging_reports_the_total()
     {
-        var api = await server.LoginAsync();
-        var cat = await api.NewCategoryAsync("Сортування");
-        var ids = new Dictionary<string, Guid>();
-        foreach (var n in new[] { "Деталь 10", "Деталь 2", "деталь 1", "Деталь 20" })
+        Api api = await server.LoginAsync();
+        Guid cat = await api.NewCategoryAsync("Сортування");
+        Dictionary<string, Guid> ids = new();
+        foreach (string n in new[] { "Деталь 10", "Деталь 2", "деталь 1", "Деталь 20" })
             ids[n] = await api.NewItemAsync(n, extra: J($"{{\"categoryId\":\"{cat}\"}}"));
-        var sorted = await Query(api, $"{{\"categoryIds\":[\"{cat}\"],\"sort\":[{{\"field\":\"name\",\"dir\":\"asc\"}}]}}");
+        List<Guid> sorted = await Query(api, $"{{\"categoryIds\":[\"{cat}\"],\"sort\":[{{\"field\":\"name\",\"dir\":\"asc\"}}]}}");
         Assert.Equal(new[] { ids["деталь 1"], ids["Деталь 2"], ids["Деталь 10"], ids["Деталь 20"] }, sorted);
-        var page = await api.PostOkAsync("/api/v1/search/items", J($"{{\"query\":{{\"categoryIds\":[\"{cat}\"],\"sort\":[{{\"field\":\"name\",\"dir\":\"desc\"}}]}},\"limit\":2,\"offset\":1}}"));
+        JsonObject page = await api.PostOkAsync("/api/v1/search/items", J($"{{\"query\":{{\"categoryIds\":[\"{cat}\"],\"sort\":[{{\"field\":\"name\",\"dir\":\"desc\"}}]}},\"limit\":2,\"offset\":1}}"));
         Assert.Equal(4, page.Long("total"));
         Assert.Equal(new[] { ids["Деталь 10"], ids["Деталь 2"] }, page.Arr("hits")!.Cast<JsonObject>().Select(h => Guid.Parse(h.Str("itemId")!)).ToArray());
     }
@@ -177,14 +177,14 @@ public class SearchFilterTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Tracking_mode_condition_draft_and_project_filters()
     {
-        var api = await server.LoginAsync();
-        var unit = await api.NewItemAsync("Тестер одиничний", "unit");
-        var inst = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid unit = await api.NewItemAsync("Тестер одиничний", "unit");
+        Guid inst = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("instance", inst, J($"{{\"itemId\":\"{unit}\",\"condition\":\"faulty\"}}")));
-        var draft = await api.NewItemAsync("Чернетка пошуку", extra: J("{\"isDraft\":true}"));
-        var p = await api.NewProjectAsync("Проєкт фільтр");
-        var qty = await api.NewItemAsync("У проєкті");
-        var loc = await api.NewLocationAsync("Звідки фільтр");
+        Guid draft = await api.NewItemAsync("Чернетка пошуку", extra: J("{\"isDraft\":true}"));
+        Guid p = await api.NewProjectAsync("Проєкт фільтр");
+        Guid qty = await api.NewItemAsync("У проєкті");
+        Guid loc = await api.NewLocationAsync("Звідки фільтр");
         await api.AppliedAsync(Api.Stock(qty, "in", "2", to: loc, reason: "other"));
         await api.AppliedAsync(Api.Stock(qty, "to_project", "1", from: loc, project: p));
         Assert.Contains(unit, await Query(api, "{\"trackingMode\":\"unit\"}"));
@@ -198,8 +198,8 @@ public class SearchFilterTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Invalid_queries_are_validation_errors()
     {
-        var api = await server.LoginAsync();
-        var r = await api.SendAsync(HttpMethod.Post, "/api/v1/search/items", J("{\"query\":{\"stock\":\"bogus\"}}"));
+        Api api = await server.LoginAsync();
+        ApiResponse r = await api.SendAsync(HttpMethod.Post, "/api/v1/search/items", J("{\"query\":{\"stock\":\"bogus\"}}"));
         Assert.Equal(HttpStatusCode.BadRequest, r.Status);
         Assert.Equal("validation_failed", r.Body!["code"]!.GetValue<string>());
         Assert.Equal(HttpStatusCode.BadRequest, (await api.SendAsync(HttpMethod.Post, "/api/v1/search/items", J("{\"query\":{},\"limit\":0}"))).Status);
@@ -208,24 +208,24 @@ public class SearchFilterTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Global_search_finds_locations_and_projects_and_recognises_codes()
     {
-        var api = await server.LoginAsync();
-        var loc = await api.NewLocationAsync("Глобальна шафа");
-        var proj = await api.NewProjectAsync("Глобальний проєкт");
-        var code = (await api.EntityAsync("location", loc))!.Str("shortCode")!;
-        var r = await api.GetOkAsync("/api/v1/search/global?q=" + Uri.EscapeDataString("глобальна"));
+        Api api = await server.LoginAsync();
+        Guid loc = await api.NewLocationAsync("Глобальна шафа");
+        Guid proj = await api.NewProjectAsync("Глобальний проєкт");
+        string code = (await api.EntityAsync("location", loc))!.Str("shortCode")!;
+        JsonObject r = await api.GetOkAsync("/api/v1/search/global?q=" + Uri.EscapeDataString("глобальна"));
         Assert.Equal(loc.ToString(), ((JsonObject)r.Arr("locations")![0]!).Str("id"));
-        var r2 = await api.GetOkAsync("/api/v1/search/global?q=" + Uri.EscapeDataString("глобальний"));
+        JsonObject r2 = await api.GetOkAsync("/api/v1/search/global?q=" + Uri.EscapeDataString("глобальний"));
         Assert.Equal(proj.ToString(), ((JsonObject)r2.Arr("projects")![0]!).Str("id"));
 
-        foreach (var q in new[] { $"WSI1:L:{code}", code, code[..4].ToLowerInvariant() + "-" + code[4..].ToLowerInvariant() })
+        foreach (string q in new[] { $"WSI1:L:{code}", code, code[..4].ToLowerInvariant() + "-" + code[4..].ToLowerInvariant() })
         {
-            var m = (await api.GetOkAsync("/api/v1/search/global?q=" + Uri.EscapeDataString(q))).Obj("codeMatch")!;
+            JsonObject m = (await api.GetOkAsync("/api/v1/search/global?q=" + Uri.EscapeDataString(q))).Obj("codeMatch")!;
             Assert.Equal("location", m.Str("kind"));
             Assert.Equal(loc.ToString(), m.Str("id"));
         }
         Assert.Null((await api.GetOkAsync($"/api/v1/search/global?q=WSI1:P:{code}"))["codeMatch"]);
         Assert.Null((await api.GetOkAsync("/api/v1/search/global?q=ZZZZ-ZZZZ"))["codeMatch"]);
-        var empty = await api.GetOkAsync("/api/v1/search/global?q=");
+        JsonObject empty = await api.GetOkAsync("/api/v1/search/global?q=");
         Assert.Equal(0, empty.Arr("items")!.Count);
     }
 }
@@ -251,45 +251,45 @@ public class ImportExportTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Cp1251_semicolon_file_is_previewed_mapped_and_imported_with_row_errors()
     {
-        var api = await server.LoginAsync();
-        var cat = await api.NewCategoryAsync("Імпорт-кат");
-        var dim = (await api.LiveAsync("dimension")).First(d => d.Str("name") == "Опір").GuidOf("id")!.Value;
-        var kohm = (await api.LiveAsync("measureUnit")).First(u => u.Str("symbol") == "kΩ").GuidOf("id")!.Value;
-        var def = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid cat = await api.NewCategoryAsync("Імпорт-кат");
+        Guid dim = (await api.LiveAsync("dimension")).First(d => d.Str("name") == "Опір").GuidOf("id")!.Value;
+        Guid kohm = (await api.LiveAsync("measureUnit")).First(u => u.Str("symbol") == "kΩ").GuidOf("id")!.Value;
+        Guid def = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("attributeDef", def, J($"{{\"categoryId\":\"{cat}\",\"name\":\"Опір\",\"dataType\":\"number\",\"dimensionId\":\"{dim}\",\"sortOrder\":1}}")));
 
-        var csv = "Назва;Кількість;Од.;Місце;Категорія;Теги;Виробник;MPN;Нотатки;Стан;Мін;Опір\r\n" +
-                  "Імп Резистор 4.7к;100;шт;Імп склад > Стелаж 1;Імпорт > Пасивні;smd, імп-тег;Yageo;RC0603;\"рядок;з крапкою з комою\";new;20;4,7\r\n" +
-                  "Імп Дріт;2,5;м;Імп склад > Стелаж 2;Імпорт > Дроти;;;;;;;\r\n" +
-                  ";;;;;;;;;;;\r\n" +
-                  "Імп Погана кількість;abc;шт;;;;;;;;;\r\n" +
-                  "Імп Поганий стан;1;шт;;;;;;;broken-state;;\r\n" +
-                  "Імп Без кількості;;;;;;;;;;;\r\n";
-        var up = await UploadCsv(api, Cp1251(csv));
+        string csv = "Назва;Кількість;Од.;Місце;Категорія;Теги;Виробник;MPN;Нотатки;Стан;Мін;Опір\r\n" +
+                     "Імп Резистор 4.7к;100;шт;Імп склад > Стелаж 1;Імпорт > Пасивні;smd, імп-тег;Yageo;RC0603;\"рядок;з крапкою з комою\";new;20;4,7\r\n" +
+                     "Імп Дріт;2,5;м;Імп склад > Стелаж 2;Імпорт > Дроти;;;;;;;\r\n" +
+                     ";;;;;;;;;;;\r\n" +
+                     "Імп Погана кількість;abc;шт;;;;;;;;;\r\n" +
+                     "Імп Поганий стан;1;шт;;;;;;;broken-state;;\r\n" +
+                     "Імп Без кількості;;;;;;;;;;;\r\n";
+        ApiResponse up = await UploadCsv(api, Cp1251(csv));
         Assert.Equal(HttpStatusCode.OK, up.Status);
-        var preview = (JsonObject)up.Body!;
+        JsonObject preview = (JsonObject)up.Body!;
         Assert.Equal(";", preview.Str("delimiter"));
         Assert.Equal("windows-1251", preview.Str("encoding"));
         Assert.Equal(7, preview.Long("rowCount"));
-        var columns = preview.Arr("columns")!.Cast<JsonObject>().ToList();
+        List<JsonObject> columns = preview.Arr("columns")!.Cast<JsonObject>().ToList();
         Assert.Equal(12, columns.Count);
         Assert.Equal("Назва", columns[0].Str("name"));
         Assert.Equal("Імп Резистор 4.7к", columns[0].Arr("samples")![0]!.GetValue<string>());
 
-        var importId = preview.Str("importId");
-        var body = J($"{{\"firstRowIsHeader\":true,\"mapping\":{{\"name\":0,\"quantity\":1,\"uom\":2,\"location\":3,\"category\":4,\"tags\":5,\"manufacturer\":6,\"mpn\":7,\"notes\":8,\"condition\":9,\"minStock\":10}},\"attributes\":[{{\"column\":11,\"attributeDefId\":\"{def}\",\"unitId\":\"{kohm}\"}}],\"options\":{{\"createMissingCategories\":true,\"createMissingLocations\":true,\"pathSeparator\":\">\",\"tagSeparator\":\",\",\"markAsDraft\":true}}}}");
-        var commit = await api.PostOkAsync($"/api/v1/imports/{importId}/commit", body, HttpStatusCode.Accepted);
-        var job = await api.WaitJobAsync(Guid.Parse(commit.Str("jobId")!));
+        string? importId = preview.Str("importId");
+        JsonObject body = J($"{{\"firstRowIsHeader\":true,\"mapping\":{{\"name\":0,\"quantity\":1,\"uom\":2,\"location\":3,\"category\":4,\"tags\":5,\"manufacturer\":6,\"mpn\":7,\"notes\":8,\"condition\":9,\"minStock\":10}},\"attributes\":[{{\"column\":11,\"attributeDefId\":\"{def}\",\"unitId\":\"{kohm}\"}}],\"options\":{{\"createMissingCategories\":true,\"createMissingLocations\":true,\"pathSeparator\":\">\",\"tagSeparator\":\",\",\"markAsDraft\":true}}}}");
+        JsonObject commit = await api.PostOkAsync($"/api/v1/imports/{importId}/commit", body, HttpStatusCode.Accepted);
+        JsonObject job = await api.WaitJobAsync(Guid.Parse(commit.Str("jobId")!));
         Assert.Equal("succeeded", job.Str("status"));
-        var result = job.Obj("result")!;
+        JsonObject result = job.Obj("result")!;
         Assert.Equal(3, result.Long("created")); // resistor, wire, item without quantity
         Assert.Equal(1, result.Long("skipped")); // empty row
-        var errors = result.Arr("errors")!.Cast<JsonObject>().ToList();
+        List<JsonObject> errors = result.Arr("errors")!.Cast<JsonObject>().ToList();
         Assert.Equal(new long[] { 5, 6 }, errors.Select(e => e.Long("row")!.Value).OrderBy(x => x).ToArray());
         Assert.All(errors, e => Assert.True(e.Str("message")!.Length > 5));
 
-        var items = await api.LiveAsync("item");
-        var r = items.Single(i => i.Str("name") == "Імп Резистор 4.7к");
+        List<JsonObject> items = await api.LiveAsync("item");
+        JsonObject r = items.Single(i => i.Str("name") == "Імп Резистор 4.7к");
         Assert.True(r.Bool("isDraft"));
         Assert.Equal("Yageo", r.Str("manufacturer"));
         Assert.Equal("RC0603", r.Str("mpn"));
@@ -299,16 +299,16 @@ public class ImportExportTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal(2, r.Arr("tagIds")!.Count);
         Assert.Equal(4700.0, r.Obj("attributes")!.Obj(def.ToString())!["base"]!.GetValue<double>());
         Assert.Equal(100m, await api.TotalAsync(r.GuidOf("id")!.Value));
-        var wire = items.Single(i => i.Str("name") == "Імп Дріт");
+        JsonObject wire = items.Single(i => i.Str("name") == "Імп Дріт");
         Assert.Equal(2.5m, await api.TotalAsync(wire.GuidOf("id")!.Value));
 
-        var cats = await api.LiveAsync("category");
-        var imp = cats.Single(c => c.Str("name") == "Імпорт");
+        List<JsonObject> cats = await api.LiveAsync("category");
+        JsonObject imp = cats.Single(c => c.Str("name") == "Імпорт");
         Assert.Equal(2, cats.Count(c => c.GuidOf("parentId") == imp.GuidOf("id")));
         Assert.Equal(r.GuidOf("categoryId"), cats.Single(c => c.Str("name") == "Пасивні").GuidOf("id"));
-        var locs = await api.LiveAsync("location");
+        List<JsonObject> locs = await api.LiveAsync("location");
         Assert.Equal(2, locs.Count(l => l.GuidOf("parentId") == locs.Single(x => x.Str("name") == "Імп склад").GuidOf("id")));
-        var op = (await api.ChangesAsync()).Select(c => c.Obj("data")).Where(d => d?.Str("kind") == "in" && d.GuidOf("itemId") == r.GuidOf("id")).Single()!;
+        JsonObject op = (await api.ChangesAsync()).Select(c => c.Obj("data")).Where(d => d?.Str("kind") == "in" && d.GuidOf("itemId") == r.GuidOf("id")).Single()!;
         Assert.Equal("system", op.Str("origin"));
         Assert.Equal("import", op.Str("deviceName"));
     }
@@ -316,14 +316,14 @@ public class ImportExportTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Utf8_comma_file_with_unknown_category_reports_row_errors_when_creation_is_off()
     {
-        var api = await server.LoginAsync();
-        var csv = "\uFEFFname,qty\nКомовий предмет,3\n\"Предмет, з комою\",1\n";
-        var up = await UploadCsv(api, Encoding.UTF8.GetBytes(csv));
-        var preview = (JsonObject)up.Body!;
+        Api api = await server.LoginAsync();
+        string csv = "\uFEFFname,qty\nКомовий предмет,3\n\"Предмет, з комою\",1\n";
+        ApiResponse up = await UploadCsv(api, Encoding.UTF8.GetBytes(csv));
+        JsonObject preview = (JsonObject)up.Body!;
         Assert.Equal(",", preview.Str("delimiter"));
         Assert.Equal("utf-8-bom", preview.Str("encoding"));
-        var commit = await api.PostOkAsync($"/api/v1/imports/{preview.Str("importId")}/commit", J("{\"firstRowIsHeader\":true,\"mapping\":{\"name\":0,\"quantity\":1,\"category\":0}}"), HttpStatusCode.Accepted);
-        var job = await api.WaitJobAsync(Guid.Parse(commit.Str("jobId")!));
+        JsonObject commit = await api.PostOkAsync($"/api/v1/imports/{preview.Str("importId")}/commit", J("{\"firstRowIsHeader\":true,\"mapping\":{\"name\":0,\"quantity\":1,\"category\":0}}"), HttpStatusCode.Accepted);
+        JsonObject job = await api.WaitJobAsync(Guid.Parse(commit.Str("jobId")!));
         Assert.Equal("succeeded", job.Str("status"));
         Assert.Equal(0, job.Obj("result")!.Long("created"));
         Assert.Equal(2, job.Obj("result")!.Arr("errors")!.Count);
@@ -332,16 +332,16 @@ public class ImportExportTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Invalid_mapping_and_unknown_imports_are_rejected()
     {
-        var api = await server.LoginAsync();
-        var up = await UploadCsv(api, Encoding.UTF8.GetBytes("a;b\n1;2\n"));
-        var id = ((JsonObject)up.Body!).Str("importId");
-        var noName = await api.SendAsync(HttpMethod.Post, $"/api/v1/imports/{id}/commit", J("{\"mapping\":{\"quantity\":1}}"));
+        Api api = await server.LoginAsync();
+        ApiResponse up = await UploadCsv(api, Encoding.UTF8.GetBytes("a;b\n1;2\n"));
+        string? id = ((JsonObject)up.Body!).Str("importId");
+        ApiResponse noName = await api.SendAsync(HttpMethod.Post, $"/api/v1/imports/{id}/commit", J("{\"mapping\":{\"quantity\":1}}"));
         Assert.Equal(HttpStatusCode.BadRequest, noName.Status);
-        var badCol = await api.SendAsync(HttpMethod.Post, $"/api/v1/imports/{id}/commit", J("{\"mapping\":{\"name\":7}}"));
+        ApiResponse badCol = await api.SendAsync(HttpMethod.Post, $"/api/v1/imports/{id}/commit", J("{\"mapping\":{\"name\":7}}"));
         Assert.Equal(HttpStatusCode.BadRequest, badCol.Status);
-        var unknownKey = await api.SendAsync(HttpMethod.Post, $"/api/v1/imports/{id}/commit", J("{\"mapping\":{\"name\":0,\"colour\":1}}"));
+        ApiResponse unknownKey = await api.SendAsync(HttpMethod.Post, $"/api/v1/imports/{id}/commit", J("{\"mapping\":{\"name\":0,\"colour\":1}}"));
         Assert.Equal(HttpStatusCode.BadRequest, unknownKey.Status);
-        var missing = await api.SendAsync(HttpMethod.Post, $"/api/v1/imports/{Guid.NewGuid()}/commit", J("{\"mapping\":{\"name\":0}}"));
+        ApiResponse missing = await api.SendAsync(HttpMethod.Post, $"/api/v1/imports/{Guid.NewGuid()}/commit", J("{\"mapping\":{\"name\":0}}"));
         Assert.Equal(HttpStatusCode.NotFound, missing.Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await UploadCsv(api, [])).Status);
     }
@@ -349,25 +349,25 @@ public class ImportExportTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Items_csv_export_has_bom_semicolons_and_derived_columns()
     {
-        var api = await server.LoginAsync();
-        var shelf = await api.NewLocationAsync("Експорт полиця");
-        var box = await api.NewLocationAsync("Експорт коробка", shelf);
-        var tag = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid shelf = await api.NewLocationAsync("Експорт полиця");
+        Guid box = await api.NewLocationAsync("Експорт коробка", shelf);
+        Guid tag = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("tag", tag, J("{\"name\":\"експорт-тег\"}")));
-        var cat = await api.NewCategoryAsync("Експорт-кат");
-        var item = await api.NewItemAsync("Експорт; \"складний\" рядок", extra: J($"{{\"categoryId\":\"{cat}\",\"tagIds\":[\"{tag}\"],\"aliases\":[\"al1\",\"al2\"],\"minStock\":\"3\",\"manufacturer\":\"ACME\"}}"));
+        Guid cat = await api.NewCategoryAsync("Експорт-кат");
+        Guid item = await api.NewItemAsync("Експорт; \"складний\" рядок", extra: J($"{{\"categoryId\":\"{cat}\",\"tagIds\":[\"{tag}\"],\"aliases\":[\"al1\",\"al2\"],\"minStock\":\"3\",\"manufacturer\":\"ACME\"}}"));
         await api.AppliedAsync(Api.Stock(item, "in", "7", to: box, reason: "other"));
 
-        var resp = await api.Http.GetAsync("/api/v1/export/items.csv");
+        HttpResponseMessage resp = await api.Http.GetAsync("/api/v1/export/items.csv");
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         Assert.Equal("text/csv", resp.Content.Headers.ContentType!.MediaType);
-        var bytes = await resp.Content.ReadAsByteArrayAsync();
+        byte[] bytes = await resp.Content.ReadAsByteArrayAsync();
         Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes.Take(3).ToArray());
-        var text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-        var rows = Wsi.Application.CsvParser.Parse(text, ';');
+        string text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        List<string[]> rows = Application.CsvParser.Parse(text, ';');
         Assert.Equal("id;name;aliases;category;tags;trackingMode;total;uom;locations;minStock;condition;manufacturer;mpn;notes;shortCode",
             string.Join(";", rows[0]));
-        var row = rows.Single(r => r[0] == item.ToString());
+        string[] row = rows.Single(r => r[0] == item.ToString());
         Assert.Equal("Експорт; \"складний\" рядок", row[1]);
         Assert.Equal("al1, al2", row[2]);
         Assert.Equal("Експорт-кат", row[3]);
@@ -381,10 +381,10 @@ public class ImportExportTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Snapshot_contains_every_entity_type()
     {
-        var api = await server.LoginAsync();
-        var id = await api.NewLocationAsync("Знімок");
-        var snap = await api.GetOkAsync("/api/v1/export/snapshot.json");
-        foreach (var t in EntityTypes.All) Assert.True(snap.ContainsKey(t), "missing " + t);
+        Api api = await server.LoginAsync();
+        Guid id = await api.NewLocationAsync("Знімок");
+        JsonObject snap = await api.GetOkAsync("/api/v1/export/snapshot.json");
+        foreach (string t in EntityTypes.All) Assert.True(snap.ContainsKey(t), "missing " + t);
         Assert.Contains(id.ToString(), snap.Arr("location")!.Cast<JsonObject>().Select(o => o.Str("id")!).ToList());
         Assert.True(snap.Arr("uom")!.Count >= 9);
     }
@@ -398,23 +398,23 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Labels_pdf_is_generated_and_contains_the_text()
     {
-        var api = await server.LoginAsync();
-        var shelf = await api.NewLocationAsync("Майстерня");
-        var box = await api.NewLocationAsync("Коробка з резисторами", shelf);
-        var code = (await api.EntityAsync("location", box))!.Str("shortCode")!;
-        var req = J($"{{\"layout\":{Sheet},\"targets\":[{{\"kind\":\"location\",\"id\":\"{box}\"}}],\"copies\":25}}");
-        var resp = await api.Http.PostAsync("/api/v1/labels/pdf", new StringContent(req.ToJsonString(), Encoding.UTF8, "application/json"));
+        Api api = await server.LoginAsync();
+        Guid shelf = await api.NewLocationAsync("Майстерня");
+        Guid box = await api.NewLocationAsync("Коробка з резисторами", shelf);
+        string code = (await api.EntityAsync("location", box))!.Str("shortCode")!;
+        JsonObject req = J($"{{\"layout\":{Sheet},\"targets\":[{{\"kind\":\"location\",\"id\":\"{box}\"}}],\"copies\":25}}");
+        HttpResponseMessage resp = await api.Http.PostAsync("/api/v1/labels/pdf", new StringContent(req.ToJsonString(), Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         Assert.Equal("application/pdf", resp.Content.Headers.ContentType!.MediaType);
-        var pdf = await resp.Content.ReadAsByteArrayAsync();
+        byte[] pdf = await resp.Content.ReadAsByteArrayAsync();
         Assert.Equal("%PDF-", Encoding.ASCII.GetString(pdf, 0, 5));
         Assert.Contains("/Count 2", Encoding.Latin1.GetString(pdf));
 
-        var path = Path.Combine(Path.GetTempPath(), "wsi-labels-" + Guid.NewGuid().ToString("N") + ".pdf");
+        string path = Path.Combine(Path.GetTempPath(), "wsi-labels-" + Guid.NewGuid().ToString("N") + ".pdf");
         await File.WriteAllBytesAsync(path, pdf);
         try
         {
-            var text = RunTool("pdftotext", $"-layout \"{path}\" -");
+            string? text = RunTool("pdftotext", $"-layout \"{path}\" -");
             if (text is null) return; // poppler is optional for the test run
             Assert.Contains("Коробка", text);
             Assert.Contains("резисторами", text);
@@ -427,12 +427,12 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Roll_mode_makes_one_page_per_label_and_all_target_kinds_work()
     {
-        var api = await server.LoginAsync();
-        var loc = await api.NewLocationAsync("Рулон-місце");
-        var proj = await api.NewProjectAsync("Рулон-проєкт");
-        var item = await api.NewItemAsync("Рулон-предмет");
-        var req = J($"{{\"layout\":{{\"mode\":\"roll\",\"labelWidthMm\":50,\"labelHeightMm\":30,\"qrSizeMm\":24}},\"targets\":[{{\"kind\":\"location\",\"id\":\"{loc}\"}},{{\"kind\":\"project\",\"id\":\"{proj}\"}},{{\"kind\":\"item\",\"id\":\"{item}\"}}]}}");
-        var resp = await api.Http.PostAsync("/api/v1/labels/pdf", new StringContent(req.ToJsonString(), Encoding.UTF8, "application/json"));
+        Api api = await server.LoginAsync();
+        Guid loc = await api.NewLocationAsync("Рулон-місце");
+        Guid proj = await api.NewProjectAsync("Рулон-проєкт");
+        Guid item = await api.NewItemAsync("Рулон-предмет");
+        JsonObject req = J($"{{\"layout\":{{\"mode\":\"roll\",\"labelWidthMm\":50,\"labelHeightMm\":30,\"qrSizeMm\":24}},\"targets\":[{{\"kind\":\"location\",\"id\":\"{loc}\"}},{{\"kind\":\"project\",\"id\":\"{proj}\"}},{{\"kind\":\"item\",\"id\":\"{item}\"}}]}}");
+        HttpResponseMessage resp = await api.Http.PostAsync("/api/v1/labels/pdf", new StringContent(req.ToJsonString(), Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         Assert.Contains("/Count 3", Encoding.Latin1.GetString(await resp.Content.ReadAsByteArrayAsync()));
     }
@@ -440,13 +440,13 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Invalid_label_requests_are_rejected_with_clear_errors()
     {
-        var api = await server.LoginAsync();
-        var loc = await api.NewLocationAsync("Етикетка перевірка");
-        var target = $"[{{\"kind\":\"location\",\"id\":\"{loc}\"}}]";
+        Api api = await server.LoginAsync();
+        Guid loc = await api.NewLocationAsync("Етикетка перевірка");
+        string target = $"[{{\"kind\":\"location\",\"id\":\"{loc}\"}}]";
         async Task<ApiResponse> Post(string layout, string targets, string extra = "") =>
             await api.SendAsync(HttpMethod.Post, "/api/v1/labels/pdf", J($"{{\"layout\":{layout},\"targets\":{targets}{extra}}}"));
 
-        var small = await Post(Sheet.Replace("\"qrSizeMm\":24", "\"qrSizeMm\":10"), target);
+        ApiResponse small = await Post(Sheet.Replace("\"qrSizeMm\":24", "\"qrSizeMm\":10"), target);
         Assert.Equal(HttpStatusCode.BadRequest, small.Status);
         Assert.Equal("validation_failed", small.Body!["code"]!.GetValue<string>());
         Assert.Equal(HttpStatusCode.BadRequest, (await Post(Sheet.Replace("\"qrSizeMm\":24", "\"qrSizeMm\":37"), target)).Status);
@@ -455,7 +455,7 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal(HttpStatusCode.BadRequest, (await Post(Sheet, target, ",\"copies\":0")).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await Post(Sheet, target, ",\"copies\":101")).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await Post("{\"mode\":\"fold\"}", target)).Status);
-        var ghost = await Post(Sheet, $"[{{\"kind\":\"location\",\"id\":\"{Guid.NewGuid()}\"}}]");
+        ApiResponse ghost = await Post(Sheet, $"[{{\"kind\":\"location\",\"id\":\"{Guid.NewGuid()}\"}}]");
         Assert.Equal(HttpStatusCode.NotFound, ghost.Status);
         Assert.Equal("reference_not_found", ghost.Body!["code"]!.GetValue<string>());
     }
@@ -464,23 +464,23 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
     public async Task Manual_backup_creates_a_restorable_dump_and_is_listed()
     {
         if (RunTool("pg_dump", "--version") is null) return; // pg_dump is required (present in the Docker image)
-        var api = await server.LoginAsync();
+        Api api = await server.LoginAsync();
         await api.NewLocationAsync("Для бекапу");
-        var start = await api.SendAsync(HttpMethod.Post, "/api/v1/backups");
+        ApiResponse start = await api.SendAsync(HttpMethod.Post, "/api/v1/backups");
         Assert.Equal(HttpStatusCode.Accepted, start.Status);
-        var job = await api.WaitJobAsync(Guid.Parse(start.Body!["jobId"]!.GetValue<string>()));
+        JsonObject job = await api.WaitJobAsync(Guid.Parse(start.Body!["jobId"]!.GetValue<string>()));
         Assert.True(job.Str("status") == "succeeded", job.ToJsonString());
-        var file = job.Obj("result")!.Str("fileName")!;
+        string file = job.Obj("result")!.Str("fileName")!;
         Assert.Contains("wsi-", file);
         Assert.True(file.EndsWith(".dump", StringComparison.Ordinal));
-        var path = Path.Combine(server.BackupsDir, file);
+        string path = Path.Combine(server.BackupsDir, file);
         Assert.True(File.Exists(path));
-        var list = (await api.GetOkAsync("/api/v1/backups")).Arr("backups")!.Cast<JsonObject>().ToList();
+        List<JsonObject> list = (await api.GetOkAsync("/api/v1/backups")).Arr("backups")!.Cast<JsonObject>().ToList();
         Assert.Single(list.Where(b => b.Str("kind") == "manual"));
         Assert.True(list[0].Long("sizeBytes") > 0);
-        var toc = RunTool("pg_restore", $"--list \"{path}\"");
+        string? toc = RunTool("pg_restore", $"--list \"{path}\"");
         if (toc is not null) Assert.Contains("entities", toc);
-        var status = await api.GetOkAsync("/api/v1/status");
+        JsonObject status = await api.GetOkAsync("/api/v1/status");
         Assert.NotNull(status["lastBackupAt"]);
     }
 
@@ -488,9 +488,9 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
     {
         try
         {
-            var psi = new ProcessStartInfo(tool, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-            using var p = Process.Start(psi)!;
-            var output = p.StandardOutput.ReadToEnd();
+            ProcessStartInfo psi = new(tool, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            using Process p = Process.Start(psi)!;
+            string output = p.StandardOutput.ReadToEnd();
             p.WaitForExit();
             return p.ExitCode == 0 ? output : null;
         }

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -276,18 +275,18 @@ public static class SchemaValidator
 
     public static ValidationResult Validate(EntitySchema schema, JsonObject fields, bool create)
     {
-        var res = new ValidationResult();
-        foreach (var (key, node) in fields)
+        ValidationResult res = new();
+        foreach ((string key, JsonNode? node) in fields)
         {
-            var spec = schema.Find(key);
+            FieldSpec? spec = schema.Find(key);
             if (spec is null) { res.Errors[key] = "unknown_field"; continue; }
             if (spec.ServerWritten) { res.Errors[key] = "server_managed"; continue; }
-            var (ok, value, err) = Check(spec, node);
+            (bool ok, JsonNode? value, string? err) = Check(spec, node);
             if (!ok) res.Errors[key] = err!;
             else res.Values[key] = value;
         }
         if (create)
-            foreach (var spec in schema.Fields)
+            foreach (FieldSpec spec in schema.Fields)
                 if (spec.Required && !spec.ServerWritten && !res.Errors.ContainsKey(spec.Name))
                     if (!res.Values.ContainsKey(spec.Name) || (res.Values[spec.Name] is null && !spec.Nullable))
                         res.Errors[spec.Name] = "required";
@@ -297,7 +296,7 @@ public static class SchemaValidator
     /// <summary>Fills missing fields with defaults so that nullable fields are always present in responses.</summary>
     public static void ApplyDefaults(EntitySchema schema, JsonObject data)
     {
-        foreach (var spec in schema.Fields)
+        foreach (FieldSpec spec in schema.Fields)
             if (!data.ContainsKey(spec.Name))
                 data[spec.Name] = spec.MakeDefault();
     }
@@ -319,44 +318,44 @@ public static class SchemaValidator
         {
             case FieldKind.Name:
             {
-                if (!TryStr(node, out var s)) return Bad("must_be_string");
+                if (!TryStr(node, out string s)) return Bad("must_be_string");
                 s = s.Trim();
                 return s.Length is >= 1 and <= 200 ? Ok(s) : Bad(s.Length == 0 ? "required" : "too_long");
             }
             case FieldKind.Short:
             {
-                if (!TryStr(node, out var s)) return Bad("must_be_string");
+                if (!TryStr(node, out string s)) return Bad("must_be_string");
                 s = s.Trim();
                 if (s.Length > 200) return Bad("too_long");
                 return Ok(s.Length == 0 ? null : s);
             }
             case FieldKind.Url:
             {
-                if (!TryStr(node, out var s)) return Bad("must_be_string");
+                if (!TryStr(node, out string s)) return Bad("must_be_string");
                 s = s.Trim();
                 if (s.Length > 2000) return Bad("too_long");
                 return Ok(s.Length == 0 ? null : s);
             }
             case FieldKind.Long:
             {
-                if (!TryStr(node, out var s)) return Bad("must_be_string");
+                if (!TryStr(node, out string s)) return Bad("must_be_string");
                 if (s.Length > 100_000) return Bad("too_long");
                 return Ok(s.Length == 0 ? null : s);
             }
             case FieldKind.Uuid:
-                return TryStr(node, out var g) && Guid.TryParse(g, out var guid) ? Ok(Fmt.G(guid)) : Bad("invalid_uuid");
+                return TryStr(node, out string g) && Guid.TryParse(g, out Guid guid) ? Ok(Fmt.G(guid)) : Bad("invalid_uuid");
             case FieldKind.Bool:
-                return node is JsonValue bv && bv.TryGetValue<bool>(out var b) ? Ok(b) : Bad("must_be_boolean");
+                return node is JsonValue bv && bv.TryGetValue<bool>(out bool b) ? Ok(b) : Bad("must_be_boolean");
             case FieldKind.Int:
-                return node is JsonValue iv && iv.TryGetValue<long>(out var l) ? Ok(l) : Bad("must_be_integer");
+                return node is JsonValue iv && iv.TryGetValue<long>(out long l) ? Ok(l) : Bad("must_be_integer");
             case FieldKind.Decimal:
-                return TryStr(node, out var ds) && Dec.TryParse(ds, out var d) ? Ok(Dec.Format(d)) : Bad("invalid_decimal");
+                return TryStr(node, out string ds) && Dec.TryParse(ds, out decimal d) ? Ok(Dec.Format(d)) : Bad("invalid_decimal");
             case FieldKind.Date:
-                return TryStr(node, out var dt) && Fmt.TryParseDate(dt, out _) ? Ok(dt) : Bad("invalid_date");
+                return TryStr(node, out string dt) && Fmt.TryParseDate(dt, out _) ? Ok(dt) : Bad("invalid_date");
             case FieldKind.Timestamp:
-                return TryStr(node, out var ts) && Fmt.TryParseTs(ts, out _) ? Ok(ts) : Bad("invalid_timestamp");
+                return TryStr(node, out string ts) && Fmt.TryParseTs(ts, out _) ? Ok(ts) : Bad("invalid_timestamp");
             case FieldKind.Enum:
-                return TryStr(node, out var e) && spec.Values!.Contains(e) ? Ok(e) : Bad("invalid_value");
+                return TryStr(node, out string e) && spec.Values!.Contains(e) ? Ok(e) : Bad("invalid_value");
             case FieldKind.StringArray:
                 return CheckStringArray(node);
             case FieldKind.UuidArray:
@@ -390,7 +389,7 @@ public static class SchemaValidator
     private static bool TryStr(JsonNode? n, out string s)
     {
         s = "";
-        if (n is JsonValue v && v.TryGetValue<string>(out var x) && x is not null) { s = x; return true; }
+        if (n is JsonValue v && v.TryGetValue<string>(out string? x) && x is not null) { s = x; return true; }
         return false;
     }
 
@@ -398,10 +397,10 @@ public static class SchemaValidator
     {
         if (node is not JsonArray a) return Bad("must_be_array");
         if (a.Count > 50) return Bad("too_many");
-        var list = new List<string>();
-        foreach (var n in a)
+        List<string> list = new();
+        foreach (JsonNode? n in a)
         {
-            if (!TryStr(n, out var s)) return Bad("must_be_array_of_strings");
+            if (!TryStr(n, out string s)) return Bad("must_be_array_of_strings");
             s = s.Trim();
             if (s.Length is 0 or > 200) return Bad("invalid_element_length");
             if (!list.Contains(s)) list.Add(s);
@@ -413,10 +412,10 @@ public static class SchemaValidator
     {
         if (node is not JsonArray a) return Bad("must_be_array");
         if (a.Count > 100) return Bad("too_many");
-        var list = new List<Guid>();
-        foreach (var n in a)
+        List<Guid> list = new();
+        foreach (JsonNode? n in a)
         {
-            if (!TryStr(n, out var s) || !Guid.TryParse(s, out var g)) return Bad("invalid_uuid");
+            if (!TryStr(n, out string s) || !Guid.TryParse(s, out Guid g)) return Bad("invalid_uuid");
             if (!list.Contains(g)) list.Add(g);
         }
         return Ok(JsonX.ArrayOf(list));
@@ -426,13 +425,13 @@ public static class SchemaValidator
     {
         if (node is not JsonArray a) return Bad("must_be_array");
         if (a.Count > 50) return Bad("too_many");
-        var res = new JsonArray();
-        foreach (var n in a)
+        JsonArray res = new();
+        foreach (JsonNode? n in a)
         {
             if (n is not JsonObject o) return Bad("must_be_array_of_objects");
-            var label = o.Str("label")?.Trim() ?? "";
-            var url = o.Str("url")?.Trim();
-            var kind = o.Str("kind");
+            string label = o.Str("label")?.Trim() ?? "";
+            string? url = o.Str("url")?.Trim();
+            string? kind = o.Str("kind");
             if (label.Length > 200) return Bad("label_too_long");
             if (string.IsNullOrEmpty(url) || url.Length > 2000) return Bad("invalid_url");
             if (kind is null || !Enums.LinkKinds.Contains(kind)) return Bad("invalid_kind");
@@ -444,14 +443,14 @@ public static class SchemaValidator
     private static (bool, JsonNode?, string?) CheckPrice(JsonNode? node, bool withDate)
     {
         if (node is not JsonObject o) return Bad("must_be_object");
-        var amount = o.Str("amount");
-        var cur = o.Str("currency");
-        if (!Dec.TryParse(amount, out var d)) return Bad("invalid_amount");
+        string? amount = o.Str("amount");
+        string? cur = o.Str("currency");
+        if (!Dec.TryParse(amount, out decimal d)) return Bad("invalid_amount");
         if (cur is null || !Currency.IsMatch(cur)) return Bad("invalid_currency");
-        var res = new JsonObject { ["amount"] = Dec.Format(d), ["currency"] = cur };
+        JsonObject res = new() { ["amount"] = Dec.Format(d), ["currency"] = cur };
         if (withDate)
         {
-            var date = o.Str("date");
+            string? date = o.Str("date");
             if (date != null && !Fmt.TryParseDate(date, out _)) return Bad("invalid_date");
             res["date"] = date;
         }
@@ -462,12 +461,12 @@ public static class SchemaValidator
     {
         if (node is not JsonArray a) return Bad("must_be_array");
         if (a.Count > 100) return Bad("too_many");
-        var res = new JsonArray();
-        foreach (var n in a)
+        JsonArray res = new();
+        foreach (JsonNode? n in a)
         {
             if (n is not JsonObject o) return Bad("must_be_array_of_objects");
-            var name = o.Str("name")?.Trim();
-            var value = o.Str("value") ?? "";
+            string? name = o.Str("name")?.Trim();
+            string value = o.Str("value") ?? "";
             if (string.IsNullOrEmpty(name) || name.Length > 200 || value.Length > 200) return Bad("invalid_custom_field");
             res.Add(new JsonObject { ["name"] = name, ["value"] = value });
         }
@@ -478,14 +477,14 @@ public static class SchemaValidator
     {
         if (node is not JsonArray a) return Bad("must_be_array");
         if (a.Count > 1000) return Bad("too_many");
-        var res = new JsonArray();
-        var ids = new HashSet<Guid>();
-        foreach (var n in a)
+        JsonArray res = new();
+        HashSet<Guid> ids = new();
+        foreach (JsonNode? n in a)
         {
             if (n is not JsonObject o) return Bad("must_be_array_of_objects");
-            var id = o.GuidOf("id");
-            var label = o.Str("label")?.Trim();
-            var order = o.Long("sortOrder");
+            Guid? id = o.GuidOf("id");
+            string? label = o.Str("label")?.Trim();
+            long? order = o.Long("sortOrder");
             if (id is null || !ids.Add(id.Value)) return Bad("invalid_or_duplicate_option_id");
             if (string.IsNullOrEmpty(label) || label.Length > 200) return Bad("invalid_option_label");
             if (order is null) return Bad("invalid_option_sortOrder");

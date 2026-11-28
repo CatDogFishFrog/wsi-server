@@ -13,9 +13,9 @@ public sealed class CronExpression
 
     public static CronExpression Parse(string text)
     {
-        var f = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string[] f = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (f.Length != 5) throw new FormatException("Cron expression must have 5 fields");
-        var dow = Field(f[4], 0, 7);
+        HashSet<int> dow = Field(f[4], 0, 7);
         if (dow.Remove(7)) dow.Add(0);
         return new CronExpression(Field(f[0], 0, 59), Field(f[1], 0, 23), Field(f[2], 1, 31), Field(f[3], 1, 12), dow,
             f[2].StartsWith('*'), f[4].StartsWith('*'));
@@ -24,8 +24,8 @@ public sealed class CronExpression
     public bool Matches(DateTime t)
     {
         if (!_min.Contains(t.Minute) || !_hour.Contains(t.Hour) || !_month.Contains(t.Month)) return false;
-        var domOk = _dom.Contains(t.Day);
-        var dowOk = _dow.Contains((int)t.DayOfWeek);
+        bool domOk = _dom.Contains(t.Day);
+        bool dowOk = _dow.Contains((int)t.DayOfWeek);
         if (_domAny && _dowAny) return true;
         if (_domAny) return dowOk;
         if (_dowAny) return domOk;
@@ -34,12 +34,12 @@ public sealed class CronExpression
 
     private static HashSet<int> Field(string spec, int min, int max)
     {
-        var set = new HashSet<int>();
-        foreach (var part in spec.Split(','))
+        HashSet<int> set = new();
+        foreach (string part in spec.Split(','))
         {
-            var step = 1;
-            var range = part;
-            var slash = part.IndexOf('/');
+            int step = 1;
+            string range = part;
+            int slash = part.IndexOf('/');
             if (slash >= 0)
             {
                 step = int.Parse(part[(slash + 1)..]);
@@ -50,7 +50,7 @@ public sealed class CronExpression
             if (range == "*") { lo = min; hi = max; }
             else if (range.Contains('-'))
             {
-                var p = range.Split('-');
+                string[] p = range.Split('-');
                 lo = int.Parse(p[0]);
                 hi = int.Parse(p[1]);
             }
@@ -60,7 +60,7 @@ public sealed class CronExpression
                 hi = slash >= 0 ? max : lo;
             }
             if (lo < min || hi > max || lo > hi) throw new FormatException($"Cron value out of range: {part}");
-            for (var v = lo; v <= hi; v += step) set.Add(v);
+            for (int v = lo; v <= hi; v += step) set.Add(v);
         }
         return set;
     }

@@ -1,6 +1,7 @@
+using System.Reflection;
+using System.Text;
 using System.Text.Json.Nodes;
 using Wsi.Application;
-using Wsi.Application.Search;
 using Wsi.Domain;
 using Wsi.Infrastructure;
 using Wsi.Infrastructure.Pdf;
@@ -30,7 +31,7 @@ public class DecimalTests
     [InlineData("0.5", "0.5")]
     public void Format_is_canonical(string input, string expected)
     {
-        Dec.TryParse(input, out var d);
+        Dec.TryParse(input, out decimal d);
         Assert.Equal(expected, Dec.Format(d));
     }
 
@@ -48,15 +49,15 @@ public class IdsAndCodesTests
     [Fact]
     public void Uuid5_matches_rfc4122_reference_vector()
     {
-        var dns = new Guid("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
+        Guid dns = new("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
         Assert.Equal(new Guid("886313e1-3b8a-5372-9b90-0c9aee199e5d"), Ids.V5(dns, "python.org"));
     }
 
     [Fact]
     public void Stock_entry_id_is_deterministic_per_item_and_place()
     {
-        var item = Guid.NewGuid();
-        var loc = Guid.NewGuid();
+        Guid item = Guid.NewGuid();
+        Guid loc = Guid.NewGuid();
         Assert.Equal(Ids.StockEntry(item, loc), Ids.StockEntry(item, loc));
         Assert.NotEqual(Ids.StockEntry(item, loc), Ids.StockEntry(item, null));
     }
@@ -64,9 +65,9 @@ public class IdsAndCodesTests
     [Fact]
     public void Generated_short_codes_use_the_contract_alphabet()
     {
-        for (var i = 0; i < 200; i++)
+        for (int i = 0; i < 200; i++)
         {
-            var c = ShortCodes.Generate();
+            string c = ShortCodes.Generate();
             Assert.Equal(8, c.Length);
             Assert.True(ShortCodes.IsValidCode(c));
         }
@@ -80,7 +81,7 @@ public class IdsAndCodesTests
     [Fact]
     public void Scan_text_recognises_qr_and_bare_codes()
     {
-        Assert.True(ShortCodes.TryParseScan("WSI1:L:ABCD2345", out var kind, out var code));
+        Assert.True(ShortCodes.TryParseScan("WSI1:L:ABCD2345", out string? kind, out string code));
         Assert.Equal("L", kind);
         Assert.Equal("ABCD2345", code);
         Assert.True(ShortCodes.TryParseScan("abcd-2345", out kind, out code));
@@ -97,8 +98,8 @@ public class NaturalSortTests
     [Fact]
     public void Digit_runs_compare_as_numbers_and_case_is_ignored()
     {
-        var list = new[] { "Полиця 10", "полиця 2", "Полиця 1", "Box 9", "box 10" };
-        var sorted = list.OrderBy(x => x, NaturalComparer.Instance).ToList();
+        string[] list = new[] { "Полиця 10", "полиця 2", "Полиця 1", "Box 9", "box 10" };
+        List<string> sorted = list.OrderBy(x => x, NaturalComparer.Instance).ToList();
         Assert.Equal("Box 9", sorted[0]);
         Assert.Equal("box 10", sorted[1]);
         Assert.Equal("Полиця 1", sorted[2]);
@@ -112,7 +113,7 @@ public class CronTests
     [Fact]
     public void Daily_at_three()
     {
-        var c = CronExpression.Parse("0 3 * * *");
+        CronExpression c = CronExpression.Parse("0 3 * * *");
         Assert.True(c.Matches(new DateTime(2026, 5, 1, 3, 0, 0)));
         Assert.False(c.Matches(new DateTime(2026, 5, 1, 3, 1, 0)));
         Assert.False(c.Matches(new DateTime(2026, 5, 1, 4, 0, 0)));
@@ -121,7 +122,7 @@ public class CronTests
     [Fact]
     public void Steps_lists_ranges_and_weekdays()
     {
-        var c = CronExpression.Parse("*/15 8-10 * * 1,5");
+        CronExpression c = CronExpression.Parse("*/15 8-10 * * 1,5");
         Assert.True(c.Matches(new DateTime(2026, 11, 27, 9, 45, 0))); // Friday
         Assert.False(c.Matches(new DateTime(2026, 11, 28, 9, 45, 0))); // Saturday
         Assert.False(c.Matches(new DateTime(2026, 11, 27, 9, 40, 0)));
@@ -140,9 +141,9 @@ public class CsvTests
     [Fact]
     public void Parses_quotes_newlines_and_detects_delimiter()
     {
-        var text = "name;qty;note\r\n\"Резистор; 10к\";5;\"line1\nline2\"\r\nКонденсатор;\"1\"\"x\";\r\n";
+        string text = "name;qty;note\r\n\"Резистор; 10к\";5;\"line1\nline2\"\r\nКонденсатор;\"1\"\"x\";\r\n";
         Assert.Equal(';', CsvParser.DetectDelimiter(text));
-        var rows = CsvParser.Parse(text, ';');
+        List<string[]> rows = CsvParser.Parse(text, ';');
         Assert.Equal(3, rows.Count);
         Assert.Equal("Резистор; 10к", rows[1][0]);
         Assert.Equal("line1\nline2", rows[1][2]);
@@ -152,12 +153,12 @@ public class CsvTests
     [Fact]
     public void Detects_windows_1251_and_bom()
     {
-        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
-        var cp = System.Text.Encoding.GetEncoding(1251).GetBytes("назва;к-сть\nРезистор;5");
-        var (text, enc) = CsvParser.Decode(cp);
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        byte[] cp = Encoding.GetEncoding(1251).GetBytes("назва;к-сть\nРезистор;5");
+        (string text, string enc) = CsvParser.Decode(cp);
         Assert.Equal("windows-1251", enc);
         Assert.Contains("Резистор", text);
-        var bom = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(System.Text.Encoding.UTF8.GetBytes("a,b")).ToArray();
+        byte[] bom = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes("a,b")).ToArray();
         Assert.Equal("utf-8-bom", CsvParser.Decode(bom).Encoding);
     }
 
@@ -175,7 +176,7 @@ public class SchemaTests
     [Fact]
     public void Create_requires_mandatory_fields_and_rejects_unknown_and_server_fields()
     {
-        var r = SchemaValidator.Validate(Schemas.Get(EntityTypes.Item), JsonX.Parse("{\"foo\":1,\"shortCode\":\"X\"}"), true);
+        ValidationResult r = SchemaValidator.Validate(Schemas.Get(EntityTypes.Item), JsonX.Parse("{\"foo\":1,\"shortCode\":\"X\"}"), true);
         Assert.Equal("unknown_field", r.Errors["foo"]);
         Assert.Equal("server_managed", r.Errors["shortCode"]);
         Assert.Equal("required", r.Errors["name"]);
@@ -185,7 +186,7 @@ public class SchemaTests
     [Fact]
     public void Values_are_normalised()
     {
-        var r = SchemaValidator.Validate(Schemas.Get(EntityTypes.Item), JsonX.Parse(
+        ValidationResult r = SchemaValidator.Validate(Schemas.Get(EntityTypes.Item), JsonX.Parse(
             "{\"name\":\"  ESP32  \",\"trackingMode\":\"quantity\",\"minStock\":\"2.50\",\"aliases\":[\"a\",\"a\",\" b \"],\"notes\":\"\"}"), true);
         Assert.True(r.Ok);
         Assert.Equal("ESP32", r.Values.Str("name"));
@@ -197,7 +198,7 @@ public class SchemaTests
     [Fact]
     public void Limits_are_enforced()
     {
-        var r = SchemaValidator.Validate(Schemas.Get(EntityTypes.Item), JsonX.Parse(
+        ValidationResult r = SchemaValidator.Validate(Schemas.Get(EntityTypes.Item), JsonX.Parse(
             "{\"name\":\"" + new string('x', 201) + "\",\"trackingMode\":\"x\",\"minStock\":\"1,5\",\"tagIds\":[\"nope\"]}"), false);
         Assert.Equal("too_long", r.Errors["name"]);
         Assert.Equal("invalid_value", r.Errors["trackingMode"]);
@@ -208,7 +209,7 @@ public class SchemaTests
     [Fact]
     public void Defaults_make_nullable_fields_present()
     {
-        var d = new JsonObject();
+        JsonObject d = new();
         SchemaValidator.ApplyDefaults(Schemas.Get(EntityTypes.Item), d);
         Assert.True(d.ContainsKey("categoryId"));
         Assert.Null(d["categoryId"]);
@@ -222,11 +223,11 @@ public class ItemQueryTests
     [Fact]
     public void Defaults_and_errors()
     {
-        var (q, err) = ItemQuery.Parse(null);
+        (ItemQuery q, Dictionary<string, string> err) = ItemQuery.Parse(null);
         Assert.Empty(err);
         Assert.True(q.IncludeSubcategories);
         Assert.Equal("relevance", q.Sort[0].Field);
-        var (_, e2) = ItemQuery.Parse(JsonX.Parse("{\"stock\":\"zzz\",\"attributes\":[{\"attributeDefId\":\"" + Guid.NewGuid() + "\",\"op\":\"range\"}]}"));
+        (_, Dictionary<string, string> e2) = ItemQuery.Parse(JsonX.Parse("{\"stock\":\"zzz\",\"attributes\":[{\"attributeDefId\":\"" + Guid.NewGuid() + "\",\"op\":\"range\"}]}"));
         Assert.Equal("invalid_value", e2["stock"]);
         Assert.Equal("min_or_max_required", e2["attributes"]);
     }
@@ -243,14 +244,14 @@ public class LabelLayoutTests
     [Fact]
     public void Too_small_qr_is_rejected()
     {
-        var ex = Assert.Throws<DomainException>(() => LabelService.ParseLayout(Layout().Also(o => o["qrSizeMm"] = 10)));
+        DomainException ex = Assert.Throws<DomainException>(() => LabelService.ParseLayout(Layout().Also(o => o["qrSizeMm"] = 10)));
         Assert.Equal(ErrorCodes.ValidationFailed, ex.Code);
     }
 
     [Fact]
     public void Qr_larger_than_label_is_rejected()
     {
-        var o = Layout();
+        JsonObject o = Layout();
         o["qrSizeMm"] = 36;
         Assert.Throws<DomainException>(() => LabelService.ParseLayout(o));
     }
@@ -258,7 +259,7 @@ public class LabelLayoutTests
     [Fact]
     public void Grid_must_fit_the_page()
     {
-        var o = Layout();
+        JsonObject o = Layout();
         o["columns"] = 4;
         Assert.Throws<DomainException>(() => LabelService.ParseLayout(o));
     }
@@ -266,7 +267,7 @@ public class LabelLayoutTests
     [Fact]
     public void Roll_ignores_grid_fields()
     {
-        var l = LabelService.ParseLayout(JsonX.Parse("{\"mode\":\"roll\",\"labelWidthMm\":50,\"labelHeightMm\":30,\"qrSizeMm\":20}"));
+        LabelLayout l = LabelService.ParseLayout(JsonX.Parse("{\"mode\":\"roll\",\"labelWidthMm\":50,\"labelHeightMm\":30,\"qrSizeMm\":20}"));
         Assert.True(l.Roll);
         Assert.Equal(1, l.PerPage);
     }
@@ -282,12 +283,12 @@ public class PdfTests
     [Fact]
     public void Font_covers_cyrillic_and_latin()
     {
-        var asm = typeof(LabelPdfRenderer).Assembly;
-        using var s = asm.GetManifestResourceStream("fonts.NotoSans-Regular.ttf")!;
-        using var ms = new MemoryStream();
+        Assembly asm = typeof(LabelPdfRenderer).Assembly;
+        using Stream s = asm.GetManifestResourceStream("fonts.NotoSans-Regular.ttf")!;
+        using MemoryStream ms = new();
         s.CopyTo(ms);
-        var font = new TrueTypeFont(ms.ToArray());
-        foreach (var r in "Резистор 10 кОм ЄЇІҐ є ESP32-C3 µΩ".EnumerateRunes().Where(r => r.Value != ' '))
+        TrueTypeFont font = new(ms.ToArray());
+        foreach (Rune r in "Резистор 10 кОм ЄЇІҐ є ESP32-C3 µΩ".EnumerateRunes().Where(r => r.Value != ' '))
             Assert.True(font.GlyphFor(r.Value) != 0, $"missing glyph for {r}");
         Assert.True(font.Measure("Резистор", 10) > 20);
     }
@@ -295,11 +296,11 @@ public class PdfTests
     [Fact]
     public void Labels_render_to_a_valid_looking_pdf_with_embedded_font()
     {
-        var layout = LabelService.ParseLayout(JsonX.Parse("{\"mode\":\"sheet\",\"labelWidthMm\":63.5,\"labelHeightMm\":38.1,\"columns\":3,\"rows\":7,\"qrSizeMm\":24,\"marginTopMm\":15,\"marginLeftMm\":7}"));
-        var labels = Enumerable.Range(0, 25).Select(i => new LabelContent("L", ShortCodes.Generate(), $"Шухляда {i} — дуже довга назва для перевірки переносу рядків", "Майстерня / Стелаж 2")).ToList();
-        var pdf = new LabelPdfRenderer().Render(labels, layout);
-        var head = System.Text.Encoding.Latin1.GetString(pdf, 0, 8);
-        var text = System.Text.Encoding.Latin1.GetString(pdf);
+        LabelLayout layout = LabelService.ParseLayout(JsonX.Parse("{\"mode\":\"sheet\",\"labelWidthMm\":63.5,\"labelHeightMm\":38.1,\"columns\":3,\"rows\":7,\"qrSizeMm\":24,\"marginTopMm\":15,\"marginLeftMm\":7}"));
+        List<LabelContent> labels = Enumerable.Range(0, 25).Select(i => new LabelContent("L", ShortCodes.Generate(), $"Шухляда {i} — дуже довга назва для перевірки переносу рядків", "Майстерня / Стелаж 2")).ToList();
+        byte[] pdf = new LabelPdfRenderer().Render(labels, layout);
+        string head = Encoding.Latin1.GetString(pdf, 0, 8);
+        string text = Encoding.Latin1.GetString(pdf);
         Assert.StartsWith("%PDF-1.4", head);
         Assert.Contains("/FontFile2", text);
         Assert.Contains("/Subtype /Type0", text);

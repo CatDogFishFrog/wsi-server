@@ -10,7 +10,7 @@ public sealed class EntityWriter
 
     public async Task<Entity> CreateAsync(OpContext ctx, string type, Guid id, JsonObject data, string? shortCode = null)
     {
-        var e = new Entity
+        Entity e = new()
         {
             Type = type, Id = id, Data = data, CreatedAt = ctx.Now, UpdatedAt = ctx.Now, ShortCode = shortCode,
         };
@@ -30,14 +30,14 @@ public sealed class EntityWriter
         after.UpdatedAt = ctx.Now;
         await ctx.Tx.SaveAsync(after, false);
         ctx.Tx.Changed.Add(new ChangedRef(after.Type, after.Id, after.Rev, after.Deleted));
-        var changes = action is "delete" or "restore" ? new JsonArray() : Diff(before.Data, after.Data);
+        JsonArray changes = action is "delete" or "restore" ? new JsonArray() : Diff(before.Data, after.Data);
         await WriteHistoryAsync(ctx, after, action, changes);
     }
 
     /// <summary>Convenience for modifying data in place: clones, applies the mutation callback and saves.</summary>
     public async Task<Entity> ModifyAsync(OpContext ctx, Entity entity, Action<JsonObject> modify, string action = "update")
     {
-        var before = entity.Clone();
+        Entity before = entity.Clone();
         modify(entity.Data);
         if (JsonNode.DeepEquals(before.Data, entity.Data)) return entity;
         await UpdateAsync(ctx, before, entity, action);
@@ -47,7 +47,7 @@ public sealed class EntityWriter
     public Task WriteHistoryAsync(OpContext ctx, Entity e, string action, JsonArray changes, Guid? entityIdOverride = null,
         string? entityTypeOverride = null)
     {
-        var type = entityTypeOverride ?? e.Type;
+        string type = entityTypeOverride ?? e.Type;
         if (NoHistory.Contains(type) && action != "stock") return Task.CompletedTask;
         return ctx.Tx.AddHistoryAsync(new HistoryEntry
         {
@@ -60,24 +60,24 @@ public sealed class EntityWriter
     /// <summary>Field level diff; <c>attributes</c> are expanded per key (<c>attributes.&lt;defId&gt;</c>).</summary>
     public static JsonArray Diff(JsonObject? before, JsonObject after)
     {
-        var res = new JsonArray();
-        var keys = new List<string>(after.Select(kv => kv.Key));
+        JsonArray res = new();
+        List<string> keys = new(after.Select(kv => kv.Key));
         if (before != null) keys.AddRange(before.Select(kv => kv.Key).Where(k => !keys.Contains(k)));
-        foreach (var k in keys)
+        foreach (string k in keys)
         {
-            var o = before?[k];
-            var n = after[k];
+            JsonNode? o = before?[k];
+            JsonNode? n = after[k];
             if (k == "attributes")
             {
-                var ob = o as JsonObject;
-                var nb = n as JsonObject;
-                var ak = new HashSet<string>();
-                if (ob != null) foreach (var kv in ob) ak.Add(kv.Key);
-                if (nb != null) foreach (var kv in nb) ak.Add(kv.Key);
-                foreach (var a in ak)
+                JsonObject? ob = o as JsonObject;
+                JsonObject? nb = n as JsonObject;
+                HashSet<string> ak = new();
+                if (ob != null) foreach (KeyValuePair<string, JsonNode?> kv in ob) ak.Add(kv.Key);
+                if (nb != null) foreach (KeyValuePair<string, JsonNode?> kv in nb) ak.Add(kv.Key);
+                foreach (string a in ak)
                 {
-                    var ov = ob?[a];
-                    var nv = nb?[a];
+                    JsonNode? ov = ob?[a];
+                    JsonNode? nv = nb?[a];
                     if (!JsonNode.DeepEquals(ov, nv)) res.Add(Change($"attributes.{a}", ov, nv));
                 }
                 continue;

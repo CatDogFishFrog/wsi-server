@@ -9,22 +9,22 @@ public static class AttributeValues
     /// <summary>Validates one value; returns the clean value to store (with <c>base</c> for numbers) or an error code.</summary>
     public static (JsonObject? value, string? error) Normalize(Entity def, JsonObject raw, IReadOnlyDictionary<Guid, Entity> units)
     {
-        var dataType = def.Data.Str("dataType");
+        string? dataType = def.Data.Str("dataType");
         switch (dataType)
         {
             case "text":
             {
-                var t = raw.Str("text");
+                string? t = raw.Str("text");
                 if (t is null || t.Length > 2000) return (null, "invalid_text");
                 return (new JsonObject { ["text"] = t }, null);
             }
             case "number" or "integer":
             {
-                var amountText = raw.Str("amount");
-                if (!Dec.TryParse(amountText, out var amount)) return (null, "invalid_amount");
+                string? amountText = raw.Str("amount");
+                if (!Dec.TryParse(amountText, out decimal amount)) return (null, "invalid_amount");
                 if (dataType == "integer" && !Dec.IsInteger(amount)) return (null, "must_be_integer");
-                var dim = def.Data.GuidOf("dimensionId");
-                var unitId = raw.GuidOf("unitId");
+                Guid? dim = def.Data.GuidOf("dimensionId");
+                Guid? unitId = raw.GuidOf("unitId");
                 double? baseValue = null;
                 if (dim is null)
                 {
@@ -33,12 +33,12 @@ public static class AttributeValues
                 else
                 {
                     if (unitId is null) return (null, "unit_required");
-                    if (!units.TryGetValue(unitId.Value, out var unit) || !unit.Live || unit.Data.GuidOf("dimensionId") != dim)
+                    if (!units.TryGetValue(unitId.Value, out Entity? unit) || !unit.Live || unit.Data.GuidOf("dimensionId") != dim)
                         return (null, "unit_not_in_dimension");
-                    var factor = unit.Data.Dec("factor") ?? 1m;
+                    decimal factor = unit.Data.Dec("factor") ?? 1m;
                     baseValue = Dec.BaseValue(amount, factor);
                 }
-                var o = new JsonObject
+                JsonObject o = new()
                 {
                     ["amount"] = Dec.Format(amount), ["unitId"] = JsonX.FromGuid(unitId),
                     ["base"] = baseValue is null ? null : JsonValue.Create(baseValue.Value),
@@ -46,34 +46,34 @@ public static class AttributeValues
                 return (o, null);
             }
             case "boolean":
-                return raw["bool"] is JsonValue v && v.TryGetValue<bool>(out var b)
+                return raw["bool"] is JsonValue v && v.TryGetValue<bool>(out bool b)
                     ? (new JsonObject { ["bool"] = b }, null) : (null, "invalid_bool");
             case "enum":
             {
-                var opt = raw.GuidOf("optionId");
+                Guid? opt = raw.GuidOf("optionId");
                 if (opt is null || !OptionIds(def).Contains(opt.Value)) return (null, "unknown_option");
                 return (new JsonObject { ["optionId"] = Fmt.G(opt.Value) }, null);
             }
             case "multi_enum":
             {
                 if (raw["optionIds"] is not JsonArray) return (null, "invalid_optionIds");
-                var rawIds = raw.Strings("optionIds");
+                List<string> rawIds = raw.Strings("optionIds");
                 if (rawIds.Count != raw.Arr("optionIds")!.Count || rawIds.Any(x => !Guid.TryParse(x, out _)))
                     return (null, "invalid_optionIds");
-                var ids = raw.Guids("optionIds").Distinct().ToList();
-                var valid = OptionIds(def);
+                List<Guid> ids = raw.Guids("optionIds").Distinct().ToList();
+                HashSet<Guid> valid = OptionIds(def);
                 if (ids.Any(i => !valid.Contains(i))) return (null, "unknown_option");
                 return (new JsonObject { ["optionIds"] = JsonX.ArrayOf(ids) }, null);
             }
             case "date":
             {
-                var d = raw.Str("date");
+                string? d = raw.Str("date");
                 return Fmt.TryParseDate(d, out _) ? (new JsonObject { ["date"] = d }, null) : (null, "invalid_date");
             }
             case "url":
             {
-                var u = raw.Str("url");
-                return u is { Length: > 0 and <= 2000 } && Uri.TryCreate(u, UriKind.Absolute, out var uri) &&
+                string? u = raw.Str("url");
+                return u is { Length: > 0 and <= 2000 } && Uri.TryCreate(u, UriKind.Absolute, out Uri? uri) &&
                        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
                     ? (new JsonObject { ["url"] = u }, null) : (null, "invalid_url");
             }
@@ -84,9 +84,9 @@ public static class AttributeValues
 
     public static HashSet<Guid> OptionIds(Entity def)
     {
-        var set = new HashSet<Guid>();
+        HashSet<Guid> set = new();
         if (def.Data["options"] is JsonArray a)
-            foreach (var n in a)
+            foreach (JsonNode? n in a)
                 if (n is JsonObject o && o.GuidOf("id") is { } id) set.Add(id);
         return set;
     }

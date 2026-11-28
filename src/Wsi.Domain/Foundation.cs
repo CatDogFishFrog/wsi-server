@@ -75,30 +75,30 @@ public static class JsonX
     public static string ToJson(this JsonNode node) => node.ToJsonString(Relaxed);
 
     public static string? Str(this JsonObject o, string key) =>
-        o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+        o[key] is JsonValue v && v.TryGetValue<string>(out string? s) ? s : null;
 
     public static Guid? GuidOf(this JsonObject o, string key)
     {
-        var s = o.Str(key);
-        return s != null && Guid.TryParse(s, out var g) ? g : null;
+        string? s = o.Str(key);
+        return s != null && Guid.TryParse(s, out Guid g) ? g : null;
     }
 
     public static bool Bool(this JsonObject o, string key, bool def = false) =>
-        o[key] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : def;
+        o[key] is JsonValue v && v.TryGetValue<bool>(out bool b) ? b : def;
 
     public static long? Long(this JsonObject o, string key)
     {
         if (o[key] is not JsonValue v) return null;
-        if (v.TryGetValue<long>(out var l)) return l;
-        if (v.TryGetValue<int>(out var i)) return i;
-        if (v.TryGetValue<double>(out var d) && d == Math.Floor(d)) return (long)d;
+        if (v.TryGetValue<long>(out long l)) return l;
+        if (v.TryGetValue<int>(out int i)) return i;
+        if (v.TryGetValue<double>(out double d) && d == Math.Floor(d)) return (long)d;
         return null;
     }
 
     public static decimal? Dec(this JsonObject o, string key)
     {
-        var s = o.Str(key);
-        return s != null && Wsi.Domain.Dec.TryParse(s, out var d, 18) ? d : null;
+        string? s = o.Str(key);
+        return s != null && Domain.Dec.TryParse(s, out decimal d, 18) ? d : null;
     }
 
     public static JsonObject? Obj(this JsonObject o, string key) => o[key] as JsonObject;
@@ -106,19 +106,19 @@ public static class JsonX
 
     public static List<string> Strings(this JsonObject o, string key)
     {
-        var list = new List<string>();
+        List<string> list = new();
         if (o[key] is JsonArray a)
-            foreach (var n in a)
-                if (n is JsonValue v && v.TryGetValue<string>(out var s))
+            foreach (JsonNode? n in a)
+                if (n is JsonValue v && v.TryGetValue<string>(out string? s))
                     list.Add(s);
         return list;
     }
 
     public static List<Guid> Guids(this JsonObject o, string key)
     {
-        var list = new List<Guid>();
-        foreach (var s in o.Strings(key))
-            if (Guid.TryParse(s, out var g)) list.Add(g);
+        List<Guid> list = new();
+        foreach (string s in o.Strings(key))
+            if (Guid.TryParse(s, out Guid g)) list.Add(g);
         return list;
     }
 
@@ -126,8 +126,8 @@ public static class JsonX
 
     public static JsonArray ArrayOf(IEnumerable<string> items)
     {
-        var a = new JsonArray();
-        foreach (var i in items) a.Add(JsonValue.Create(i));
+        JsonArray a = new();
+        foreach (string i in items) a.Add(JsonValue.Create(i));
         return a;
     }
 
@@ -149,11 +149,11 @@ public static class Dec
     {
         d = 0;
         if (s is null || !Rx.IsMatch(s)) return false;
-        var neg = s.StartsWith('-');
-        var body = neg ? s[1..] : s;
-        var dot = body.IndexOf('.');
-        var intPart = dot < 0 ? body : body[..dot];
-        var frac = dot < 0 ? "" : body[(dot + 1)..];
+        bool neg = s.StartsWith('-');
+        string body = neg ? s[1..] : s;
+        int dot = body.IndexOf('.');
+        string intPart = dot < 0 ? body : body[..dot];
+        string frac = dot < 0 ? "" : body[(dot + 1)..];
         if (intPart.TrimStart('0').Length > 18 || frac.Length > maxFraction) return false;
         return decimal.TryParse(s, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
             CultureInfo.InvariantCulture, out d);
@@ -195,13 +195,13 @@ public static class Ids
 
     public static Guid V5(Guid ns, string name)
     {
-        var nsBytes = ns.ToByteArray(bigEndian: true);
-        var nameBytes = Encoding.UTF8.GetBytes(name);
-        var data = new byte[nsBytes.Length + nameBytes.Length];
+        byte[] nsBytes = ns.ToByteArray(bigEndian: true);
+        byte[] nameBytes = Encoding.UTF8.GetBytes(name);
+        byte[] data = new byte[nsBytes.Length + nameBytes.Length];
         Buffer.BlockCopy(nsBytes, 0, data, 0, nsBytes.Length);
         Buffer.BlockCopy(nameBytes, 0, data, nsBytes.Length, nameBytes.Length);
-        var hash = SHA1.HashData(data);
-        var g = new byte[16];
+        byte[] hash = SHA1.HashData(data);
+        byte[] g = new byte[16];
         Array.Copy(hash, g, 16);
         g[6] = (byte)((g[6] & 0x0F) | 0x50);
         g[8] = (byte)((g[8] & 0x3F) | 0x80);
@@ -224,8 +224,8 @@ public static class ShortCodes
     {
         Span<byte> b = stackalloc byte[8];
         RandomNumberGenerator.Fill(b);
-        var sb = new StringBuilder(8);
-        foreach (var x in b) sb.Append(Alphabet[x & 31]);
+        StringBuilder sb = new(8);
+        foreach (byte x in b) sb.Append(Alphabet[x & 31]);
         return sb.ToString();
     }
 
@@ -234,8 +234,8 @@ public static class ShortCodes
     /// <summary>Removes spaces/dashes, upper-cases, maps O to 0 and I/L to 1.</summary>
     public static string Normalize(string input)
     {
-        var sb = new StringBuilder();
-        foreach (var ch in input.Trim().ToUpperInvariant())
+        StringBuilder sb = new();
+        foreach (char ch in input.Trim().ToUpperInvariant())
         {
             if (ch is ' ' or '-') continue;
             sb.Append(ch switch { 'O' => '0', 'I' => '1', 'L' => '1', _ => ch });
@@ -253,15 +253,15 @@ public static class ShortCodes
         kind = null;
         code = "";
         if (string.IsNullOrWhiteSpace(text)) return false;
-        var t = text.Trim().ToUpperInvariant();
-        var m = Qr.Match(t);
+        string t = text.Trim().ToUpperInvariant();
+        Match m = Qr.Match(t);
         if (m.Success)
         {
             kind = m.Groups[1].Value;
             code = m.Groups[2].Value;
             return true;
         }
-        var n = Normalize(t);
+        string n = Normalize(t);
         if (!IsValidCode(n)) return false;
         // bare code: only letters/digits with an optional single dash in the middle
         if (!Regex.IsMatch(t, @"^[0-9A-Z]{8}$") && !Regex.IsMatch(t, @"^[0-9A-Z]{4}-[0-9A-Z]{4}$")) return false;
@@ -295,10 +295,10 @@ public sealed class NaturalComparer : IComparer<string?>
                 int si = i, sj = j;
                 while (i < a.Length && char.IsDigit(a[i])) i++;
                 while (j < b.Length && char.IsDigit(b[j])) j++;
-                var na = a.AsSpan(si, i - si).TrimStart('0');
-                var nb = b.AsSpan(sj, j - sj).TrimStart('0');
+                ReadOnlySpan<char> na = a.AsSpan(si, i - si).TrimStart('0');
+                ReadOnlySpan<char> nb = b.AsSpan(sj, j - sj).TrimStart('0');
                 if (na.Length != nb.Length) return na.Length < nb.Length ? -1 : 1;
-                var c = na.CompareTo(nb, StringComparison.Ordinal);
+                int c = na.CompareTo(nb, StringComparison.Ordinal);
                 if (c != 0) return c < 0 ? -1 : 1;
             }
             else
@@ -360,14 +360,14 @@ public sealed class Entity
     /// <summary>Full entity state as seen by clients (common fields + data).</summary>
     public JsonObject ToSyncData()
     {
-        var o = new JsonObject
+        JsonObject o = new()
         {
             ["id"] = Fmt.G(Id),
             ["rev"] = Rev,
             ["createdAt"] = Fmt.Ts(CreatedAt),
             ["updatedAt"] = Fmt.Ts(UpdatedAt),
         };
-        foreach (var kv in Data) o[kv.Key] = kv.Value?.DeepClone();
+        foreach (KeyValuePair<string, JsonNode?> kv in Data) o[kv.Key] = kv.Value?.DeepClone();
         return o;
     }
 }

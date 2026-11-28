@@ -5,7 +5,7 @@ if (args.Contains("--healthcheck"))
 
 try
 {
-    var app = WsiHost.Build(args);
+    WebApplication app = WsiHost.Build(args);
     await app.RunAsync();
     return 0;
 }

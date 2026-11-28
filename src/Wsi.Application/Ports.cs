@@ -114,8 +114,8 @@ public sealed class MutationException : Exception
 
     public static MutationException Validation(string message, Dictionary<string, string> fieldErrors)
     {
-        var fe = new JsonObject();
-        foreach (var kv in fieldErrors) fe[kv.Key] = kv.Value;
+        JsonObject fe = new();
+        foreach (KeyValuePair<string, string> kv in fieldErrors) fe[kv.Key] = kv.Value;
         return Rejected(ErrorCodes.ValidationFailed, message, new JsonObject { ["fieldErrors"] = fe });
     }
 
@@ -140,7 +140,7 @@ public sealed class OpContext
 
     public async Task<Entity> RequireLiveAsync(string type, Guid id)
     {
-        var e = await Tx.GetAsync(type, id);
+        Entity? e = await Tx.GetAsync(type, id);
         if (e is null || !e.Live) throw MutationException.RefNotFound(type, id);
         return e;
     }

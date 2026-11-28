@@ -38,10 +38,10 @@ public sealed class TestServer : IAsyncLifetime
     {
         _admin = Environment.GetEnvironmentVariable("WSI_TEST_PG") ?? "Host=localhost;Port=5432;Username=postgres;Password=postgres";
         _db = "wsi_test_" + Guid.NewGuid().ToString("N")[..12];
-        await using (var c = new NpgsqlConnection(_admin))
+        await using (NpgsqlConnection c = new(_admin))
         {
             await c.OpenAsync();
-            await using var cmd = new NpgsqlCommand($"CREATE DATABASE {_db}", c);
+            await using NpgsqlCommand cmd = new($"CREATE DATABASE {_db}", c);
             await cmd.ExecuteNonQueryAsync();
         }
         _conn = new NpgsqlConnectionStringBuilder(_admin) { Database = _db }.ConnectionString;
@@ -57,7 +57,7 @@ public sealed class TestServer : IAsyncLifetime
             ["PORT"] = "0", ["BACKUP_CRON"] = "0 0 31 2 *", ["LOG_LEVEL"] = "Warning",
         });
         await _app.StartAsync();
-        var addr = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
+        string addr = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
         BaseUrl = addr.Replace("[::]", "localhost").Replace("0.0.0.0", "localhost").TrimEnd('/');
     }
 
@@ -81,8 +81,8 @@ public sealed class TestServer : IAsyncLifetime
 
     public async Task<Api> LoginAsync()
     {
-        var api = new Api(BaseUrl);
-        var r = await api.SendAsync(HttpMethod.Post, "/api/v1/auth/login", JsonX.Parse($"{{\"password\":\"{CurrentPassword}\"}}"));
+        Api api = new(BaseUrl);
+        ApiResponse r = await api.SendAsync(HttpMethod.Post, "/api/v1/auth/login", JsonX.Parse($"{{\"password\":\"{CurrentPassword}\"}}"));
         Assert.Equal(HttpStatusCode.OK, r.Status);
         api.SetToken(r.Body!["token"]!.GetValue<string>());
         return api;
@@ -98,9 +98,9 @@ public sealed class TestServer : IAsyncLifetime
         NpgsqlConnection.ClearAllPools();
         try
         {
-            await using var c = new NpgsqlConnection(_admin);
+            await using NpgsqlConnection c = new(_admin);
             await c.OpenAsync();
-            await using var cmd = new NpgsqlCommand($"DROP DATABASE IF EXISTS {_db} WITH (FORCE)", c);
+            await using NpgsqlCommand cmd = new($"DROP DATABASE IF EXISTS {_db} WITH (FORCE)", c);
             await cmd.ExecuteNonQueryAsync();
         }
         catch (NpgsqlException) { }
@@ -131,11 +131,11 @@ public sealed class Api
 
     public async Task<ApiResponse> SendAsync(HttpMethod method, string path, JsonNode? body = null, Action<HttpRequestMessage>? tweak = null)
     {
-        var req = new HttpRequestMessage(method, path);
+        HttpRequestMessage req = new(method, path);
         if (body is not null) req.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
         tweak?.Invoke(req);
-        var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead);
-        var text = await resp.Content.ReadAsStringAsync();
+        HttpResponseMessage resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead);
+        string text = await resp.Content.ReadAsStringAsync();
         JsonNode? parsed = null;
         if (text.Length > 0 && (resp.Content.Headers.ContentType?.MediaType?.Contains("json") ?? false)) parsed = JsonNode.Parse(text);
         return new ApiResponse(resp.StatusCode, parsed, resp);
@@ -143,14 +143,14 @@ public sealed class Api
 
     public async Task<JsonObject> GetOkAsync(string path)
     {
-        var r = await SendAsync(HttpMethod.Get, path);
+        ApiResponse r = await SendAsync(HttpMethod.Get, path);
         Assert.True(r.Status == HttpStatusCode.OK, $"GET {path} -> {(int)r.Status} {r.Body?.ToJsonString()}");
         return (JsonObject)r.Body!;
     }
 
     public async Task<JsonObject> PostOkAsync(string path, JsonNode body, HttpStatusCode expected = HttpStatusCode.OK)
     {
-        var r = await SendAsync(HttpMethod.Post, path, body);
+        ApiResponse r = await SendAsync(HttpMethod.Post, path, body);
         Assert.True(r.Status == expected, $"POST {path} -> {(int)r.Status} {r.Body?.ToJsonString()}");
         return (JsonObject)r.Body!;
     }
@@ -184,8 +184,8 @@ public sealed class Api
 
     public async Task<JsonObject> PushAsync(params JsonObject[] mutations)
     {
-        var arr = new JsonArray();
-        foreach (var m in mutations) arr.Add(m.DeepClone());
+        JsonArray arr = new();
+        foreach (JsonObject m in mutations) arr.Add(m.DeepClone());
         return await PostOkAsync("/api/v1/sync/push", new JsonObject { ["mutations"] = arr });
     }
 
@@ -195,20 +195,20 @@ public sealed class Api
     /// <summary>Updates an entity using its current revision as baseRev; returns the raw result item.</summary>
     public async Task<JsonObject> UpdateAsync(string type, Guid id, JsonObject fields)
     {
-        var rev = (await EntityAsync(type, id))!.Long("rev");
+        long? rev = (await EntityAsync(type, id))!.Long("rev");
         return await OneAsync(Upsert(type, id, fields, rev));
     }
 
     public async Task<JsonObject> UpdateOkAsync(string type, Guid id, JsonObject fields)
     {
-        var r = await UpdateAsync(type, id, fields);
+        JsonObject r = await UpdateAsync(type, id, fields);
         Assert.True(r.Str("status") == "applied", "update was not applied: " + r.ToJsonString());
         return r;
     }
 
     public async Task<JsonObject> AppliedAsync(JsonObject mutation)
     {
-        var r = await OneAsync(mutation);
+        JsonObject r = await OneAsync(mutation);
         Assert.True(r.Str("status") == "applied", "mutation was not applied: " + r.ToJsonString());
         return r;
     }
@@ -216,11 +216,11 @@ public sealed class Api
     // ---- reading state through the public sync API ----
     public async Task<List<JsonObject>> ChangesAsync(long since = 0)
     {
-        var all = new List<JsonObject>();
+        List<JsonObject> all = new();
         while (true)
         {
-            var page = await GetOkAsync($"/api/v1/sync/changes?since={since}&limit=2000");
-            foreach (var c in page.Arr("changes")!) all.Add((JsonObject)c!);
+            JsonObject page = await GetOkAsync($"/api/v1/sync/changes?since={since}&limit=2000");
+            foreach (JsonNode? c in page.Arr("changes")!) all.Add((JsonObject)c!);
             if (!page.Bool("hasMore")) return all;
             since = page.Long("nextRev")!.Value;
         }
@@ -242,25 +242,25 @@ public sealed class Api
 
     public async Task<Guid> NewItemAsync(string name, string mode = "quantity", JsonObject? extra = null, string uom = "шт")
     {
-        var id = Guid.NewGuid();
-        var f = new JsonObject { ["name"] = name, ["trackingMode"] = mode };
+        Guid id = Guid.NewGuid();
+        JsonObject f = new() { ["name"] = name, ["trackingMode"] = mode };
         if (mode == "quantity") f["uomId"] = Fmt.G(await UomAsync(uom));
-        if (extra is not null) foreach (var kv in extra) f[kv.Key] = kv.Value?.DeepClone();
+        if (extra is not null) foreach (KeyValuePair<string, JsonNode?> kv in extra) f[kv.Key] = kv.Value?.DeepClone();
         await AppliedAsync(Upsert("item", id, f));
         return id;
     }
 
     public async Task<Guid> NewLocationAsync(string name, Guid? parent = null)
     {
-        var id = Guid.NewGuid();
+        Guid id = Guid.NewGuid();
         await AppliedAsync(Upsert("location", id, new JsonObject { ["name"] = name, ["parentId"] = JsonX.FromGuid(parent) }));
         return id;
     }
 
     public async Task<Guid> NewProjectAsync(string name, string? status = null)
     {
-        var id = Guid.NewGuid();
-        var f = new JsonObject { ["name"] = name };
+        Guid id = Guid.NewGuid();
+        JsonObject f = new() { ["name"] = name };
         if (status is not null) f["status"] = status;
         await AppliedAsync(Upsert("project", id, f));
         return id;
@@ -268,20 +268,20 @@ public sealed class Api
 
     public async Task<Guid> NewCategoryAsync(string name, Guid? parent = null)
     {
-        var id = Guid.NewGuid();
+        Guid id = Guid.NewGuid();
         await AppliedAsync(Upsert("category", id, new JsonObject { ["name"] = name, ["parentId"] = JsonX.FromGuid(parent) }));
         return id;
     }
 
     public async Task<decimal> TotalAsync(Guid itemId)
     {
-        var entries = (await LiveAsync("stockEntry")).Where(e => e.GuidOf("itemId") == itemId);
+        IEnumerable<JsonObject> entries = (await LiveAsync("stockEntry")).Where(e => e.GuidOf("itemId") == itemId);
         return entries.Sum(e => e.Dec("quantity") ?? 0);
     }
 
     public static async Task EventuallyAsync(Func<Task<bool>> condition, string what, int seconds = 20)
     {
-        var until = DateTime.UtcNow.AddSeconds(seconds);
+        DateTime until = DateTime.UtcNow.AddSeconds(seconds);
         while (DateTime.UtcNow < until)
         {
             if (await condition()) return;

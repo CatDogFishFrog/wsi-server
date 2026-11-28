@@ -14,12 +14,12 @@ public class SearchVectorTests
 
     private static SearchService Build()
     {
-        var model = new CatalogModel();
-        var now = DateTime.UtcNow;
+        CatalogModel model = new();
+        DateTime now = DateTime.UtcNow;
         model.Apply(EntityTypes.Tag, TagWifi, new Entity { Type = EntityTypes.Tag, Id = TagWifi, Data = JsonX.Parse("{\"name\":\"wifi\"}"), CreatedAt = now, UpdatedAt = now });
         void Item(int i, string name, string aliases, string tags)
         {
-            var d = JsonX.Parse($"{{\"name\":\"{name}\",\"aliases\":{aliases},\"tagIds\":{tags},\"trackingMode\":\"quantity\",\"attributes\":{{}}}}");
+            JsonObject d = JsonX.Parse($"{{\"name\":\"{name}\",\"aliases\":{aliases},\"tagIds\":{tags},\"trackingMode\":\"quantity\",\"attributes\":{{}}}}");
             model.Apply(EntityTypes.Item, ItemIds[i], new Entity { Type = EntityTypes.Item, Id = ItemIds[i], Data = d, CreatedAt = now, UpdatedAt = now });
         }
         Item(0, "ESP32-C3 SuperMini", "[]", $"[\"{TagWifi}\"]");
@@ -47,7 +47,7 @@ public class SearchVectorTests
     [InlineData("захисту", "I3")]
     public void Appendix_A_query(string query, string expected)
     {
-        var got = string.Join(",", Run(Build(), query));
+        string got = string.Join(",", Run(Build(), query));
         Assert.Equal(expected, got);
     }
 
@@ -86,23 +86,23 @@ public class SearchVectorTests
     [Fact]
     public void Name_prefix_gives_a_bonus_and_exact_beats_fuzzy()
     {
-        var s = Build();
-        var hits = s.SearchItems(new ItemQuery { Text = "esp32" }, 10, 0).Hits;
+        SearchService s = Build();
+        List<Hit> hits = s.SearchItems(new ItemQuery { Text = "esp32" }, 10, 0).Hits;
         Assert.Equal(15.0, hits[0].Score); // 10 (exact in name) + 5 (name starts with the query)
     }
 
     [Fact]
     public void Global_search_recognises_short_codes()
     {
-        var model = new CatalogModel();
-        var id = Guid.NewGuid();
-        var now = DateTime.UtcNow;
+        CatalogModel model = new();
+        Guid id = Guid.NewGuid();
+        DateTime now = DateTime.UtcNow;
         model.Apply(EntityTypes.Location, id, new Entity
         {
             Type = EntityTypes.Location, Id = id, ShortCode = "ABCD2345", CreatedAt = now, UpdatedAt = now,
             Data = JsonX.Parse("{\"name\":\"Шухляда 1\",\"parentId\":null}"),
         });
-        var s = new SearchService(model);
+        SearchService s = new(model);
         Assert.Equal("location", s.Global("WSI1:L:ABCD2345", 10).Code!.Value.Kind);
         Assert.Equal(id, s.Global("abcd-2345", 10).Code!.Value.Id);
         Assert.Null(s.Global("WSI1:P:ABCD2345", 10).Code);

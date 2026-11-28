@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 
 namespace Wsi.Infrastructure.Pdf;
 
@@ -23,36 +24,36 @@ public sealed class TrueTypeFont
     public TrueTypeFont(byte[] data)
     {
         _data = data;
-        var numTables = U16(4);
-        for (var i = 0; i < numTables; i++)
+        int numTables = U16(4);
+        for (int i = 0; i < numTables; i++)
         {
-            var rec = 12 + i * 16;
-            var tag = System.Text.Encoding.ASCII.GetString(data, rec, 4);
+            int rec = 12 + i * 16;
+            string tag = Encoding.ASCII.GetString(data, rec, 4);
             _tables[tag] = ((int)U32(rec + 8), (int)U32(rec + 12));
         }
-        var head = Table("head");
+        int head = Table("head");
         UnitsPerEm = U16(head + 18);
         BBox = (S16(head + 36), S16(head + 38), S16(head + 40), S16(head + 42));
-        var hhea = Table("hhea");
+        int hhea = Table("hhea");
         Ascent = S16(hhea + 4);
         Descent = S16(hhea + 6);
         _numHMetrics = U16(hhea + 34);
         _hmtx = Table("hmtx");
         NumGlyphs = U16(Table("maxp") + 4);
         CapHeight = Ascent;
-        if (_tables.TryGetValue("OS/2", out var os2) && U16(os2.Offset) >= 2 && os2.Length >= 90) CapHeight = S16(os2.Offset + 88);
+        if (_tables.TryGetValue("OS/2", out (int Offset, int Length) os2) && U16(os2.Offset) >= 2 && os2.Length >= 90) CapHeight = S16(os2.Offset + 88);
 
-        var cmap = Table("cmap");
-        var n = U16(cmap + 2);
+        int cmap = Table("cmap");
+        int n = U16(cmap + 2);
         (int off, int fmt, int rank) best = (-1, 0, -1);
-        for (var i = 0; i < n; i++)
+        for (int i = 0; i < n; i++)
         {
-            var rec = cmap + 4 + i * 8;
+            int rec = cmap + 4 + i * 8;
             int platform = U16(rec), encoding = U16(rec + 2);
-            var off = cmap + (int)U32(rec + 4);
-            var fmt = U16(off);
+            int off = cmap + (int)U32(rec + 4);
+            int fmt = U16(off);
             if (fmt is not (4 or 12)) continue;
-            var rank = platform == 3 && encoding == 10 ? 3 : platform == 3 && encoding == 1 ? 2 : platform == 0 ? 1 : 0;
+            int rank = platform == 3 && encoding == 10 ? 3 : platform == 3 && encoding == 1 ? 2 : platform == 0 ? 1 : 0;
             if (rank > best.rank) best = (off, fmt, rank);
         }
         if (best.off < 0) throw new InvalidDataException("Font has no usable Unicode cmap");
@@ -65,7 +66,7 @@ public sealed class TrueTypeFont
     /// <summary>Advance width in 1/1000 em.</summary>
     public int Advance1000(int glyph)
     {
-        var idx = Math.Min(glyph, _numHMetrics - 1);
+        int idx = Math.Min(glyph, _numHMetrics - 1);
         return U16(_hmtx + idx * 4) * 1000 / UnitsPerEm;
     }
 
@@ -73,34 +74,34 @@ public sealed class TrueTypeFont
     public double Measure(string text, double size)
     {
         double w = 0;
-        foreach (var r in text.EnumerateRunes()) w += Advance1000(GlyphFor(r.Value));
+        foreach (Rune r in text.EnumerateRunes()) w += Advance1000(GlyphFor(r.Value));
         return w * size / 1000.0;
     }
 
-    private int Table(string tag) => _tables.TryGetValue(tag, out var t) ? t.Offset : throw new InvalidDataException($"Font table {tag} is missing");
+    private int Table(string tag) => _tables.TryGetValue(tag, out (int Offset, int Length) t) ? t.Offset : throw new InvalidDataException($"Font table {tag} is missing");
 
     private int Format4(int cp)
     {
         if (cp > 0xFFFF) return 0;
-        var segX2 = U16(_cmapOffset + 6);
-        var seg = segX2 / 2;
-        var endCodes = _cmapOffset + 14;
-        var startCodes = endCodes + segX2 + 2;
-        var deltas = startCodes + segX2;
-        var rangeOffsets = deltas + segX2;
+        int segX2 = U16(_cmapOffset + 6);
+        int seg = segX2 / 2;
+        int endCodes = _cmapOffset + 14;
+        int startCodes = endCodes + segX2 + 2;
+        int deltas = startCodes + segX2;
+        int rangeOffsets = deltas + segX2;
         int lo = 0, hi = seg - 1;
         while (lo <= hi)
         {
-            var mid = (lo + hi) / 2;
+            int mid = (lo + hi) / 2;
             if (U16(endCodes + mid * 2) < cp) lo = mid + 1;
             else if (U16(startCodes + mid * 2) > cp) hi = mid - 1;
             else
             {
-                var ro = U16(rangeOffsets + mid * 2);
-                var delta = S16(deltas + mid * 2);
+                int ro = U16(rangeOffsets + mid * 2);
+                int delta = S16(deltas + mid * 2);
                 if (ro == 0) return (cp + delta) & 0xFFFF;
-                var addr = rangeOffsets + mid * 2 + ro + (cp - U16(startCodes + mid * 2)) * 2;
-                var g = U16(addr);
+                int addr = rangeOffsets + mid * 2 + ro + (cp - U16(startCodes + mid * 2)) * 2;
+                int g = U16(addr);
                 return g == 0 ? 0 : (g + delta) & 0xFFFF;
             }
         }
@@ -109,14 +110,14 @@ public sealed class TrueTypeFont
 
     private int Format12(int cp)
     {
-        var nGroups = (int)U32(_cmapOffset + 12);
+        int nGroups = (int)U32(_cmapOffset + 12);
         int lo = 0, hi = nGroups - 1;
         while (lo <= hi)
         {
-            var mid = (lo + hi) / 2;
-            var g = _cmapOffset + 16 + mid * 12;
-            var start = (int)U32(g);
-            var end = (int)U32(g + 4);
+            int mid = (lo + hi) / 2;
+            int g = _cmapOffset + 16 + mid * 12;
+            int start = (int)U32(g);
+            int end = (int)U32(g + 4);
             if (cp < start) hi = mid - 1;
             else if (cp > end) lo = mid + 1;
             else return (int)U32(g + 8) + (cp - start);

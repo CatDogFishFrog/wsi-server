@@ -14,17 +14,17 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
 
     private static async Task<decimal?> EntryAsync(Api api, Guid item, Guid? loc)
     {
-        var e = await api.EntityAsync("stockEntry", Ids.StockEntry(item, loc));
+        JsonObject? e = await api.EntityAsync("stockEntry", Ids.StockEntry(item, loc));
         return e?.Dec("quantity");
     }
 
     [Fact]
     public async Task In_out_move_count_maintain_entries_and_journal()
     {
-        var api = await server.LoginAsync();
-        var item = await api.NewItemAsync("Резистор 10к");
-        var a = await api.NewLocationAsync("Шухляда A");
-        var b = await api.NewLocationAsync("Шухляда B");
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Резистор 10к");
+        Guid a = await api.NewLocationAsync("Шухляда A");
+        Guid b = await api.NewLocationAsync("Шухляда B");
 
         await api.AppliedAsync(Api.Stock(item, "in", "10", to: a, reason: "purchase"));
         Assert.Equal(10m, await EntryAsync(api, item, a));
@@ -37,7 +37,7 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal(10m, await EntryAsync(api, item, b));
         Assert.Equal(15m, await api.TotalAsync(item));
 
-        var ops = await OpsAsync(api, item);
+        List<JsonObject> ops = await OpsAsync(api, item);
         Assert.Equal(new[] { "in", "out", "move", "count" }, ops.Select(o => o.Str("kind")!).ToArray());
         Assert.Equal("2", ops[3].Str("previousQuantity"));
         Assert.Equal("purchase", ops[0].Str("reason"));
@@ -45,24 +45,24 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal("Тестовий ПК", ops[0].Str("deviceName"));
         Assert.NotNull(ops[0]["recordedAt"]);
 
-        var hist = await api.GetOkAsync($"/api/v1/history?entityType=item&entityId={item}");
+        JsonObject hist = await api.GetOkAsync($"/api/v1/history?entityType=item&entityId={item}");
         Assert.True(hist.Arr("entries")!.Any(e => ((JsonObject)e!).Str("action") == "stock"));
     }
 
     [Fact]
     public async Task Zero_quantity_tombstones_the_entry_and_it_is_revived_with_the_same_id()
     {
-        var api = await server.LoginAsync();
-        var item = await api.NewItemAsync("Тимчасовий");
-        var a = await api.NewLocationAsync("Місце");
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Тимчасовий");
+        Guid a = await api.NewLocationAsync("Місце");
         await api.AppliedAsync(Api.Stock(item, "in", "5", to: a, reason: "found"));
-        var id = Ids.StockEntry(item, a);
+        Guid id = Ids.StockEntry(item, a);
         await api.AppliedAsync(Api.Stock(item, "out", "5", from: a, reason: "used"));
-        var gone = (await api.ChangeAsync("stockEntry", id))!;
+        JsonObject gone = (await api.ChangeAsync("stockEntry", id))!;
         Assert.True(gone.Bool("deleted"));
         Assert.Null(gone["data"]);
         await api.AppliedAsync(Api.Stock(item, "in", "4", to: a, reason: "found"));
-        var back = (await api.ChangeAsync("stockEntry", id))!;
+        JsonObject back = (await api.ChangeAsync("stockEntry", id))!;
         Assert.False(back.Bool("deleted"));
         Assert.Equal("4", back.Obj("data")!.Str("quantity"));
     }
@@ -70,8 +70,8 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Stock_without_a_place_and_negative_quantities_are_allowed()
     {
-        var api = await server.LoginAsync();
-        var item = await api.NewItemAsync("Без місця");
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Без місця");
         await api.AppliedAsync(Api.Stock(item, "in", "2", reason: "other"));
         Assert.Equal(2m, await EntryAsync(api, item, null));
         await api.AppliedAsync(Api.Stock(item, "out", "5", reason: "lost"));
@@ -81,11 +81,11 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Invalid_stock_operations_are_rejected_with_precise_codes()
     {
-        var api = await server.LoginAsync();
-        var item = await api.NewItemAsync("Цілий");
-        var meters = await api.NewItemAsync("Дріт", uom: "м");
-        var unit = await api.NewItemAsync("Паяльник", "unit");
-        var a = await api.NewLocationAsync("Куток");
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Цілий");
+        Guid meters = await api.NewItemAsync("Дріт", uom: "м");
+        Guid unit = await api.NewItemAsync("Паяльник", "unit");
+        Guid a = await api.NewLocationAsync("Куток");
 
         Assert.Equal("wrong_tracking_mode", (await api.OneAsync(Api.Stock(unit, "in", "1", to: a, reason: "other"))).Obj("error")!.Str("code"));
         Assert.Equal("rejected", (await api.OneAsync(Api.Stock(item, "in", "1.5", to: a, reason: "other"))).Str("status"));
@@ -103,41 +103,41 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Moving_to_and_from_a_project_tracks_the_project_line()
     {
-        var api = await server.LoginAsync();
-        var item = await api.NewItemAsync("Конденсатор");
-        var a = await api.NewLocationAsync("Склад");
-        var p = await api.NewProjectAsync("Робот");
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Конденсатор");
+        Guid a = await api.NewLocationAsync("Склад");
+        Guid p = await api.NewProjectAsync("Робот");
         await api.AppliedAsync(Api.Stock(item, "in", "10", to: a, reason: "purchase"));
         await api.AppliedAsync(Api.Stock(item, "to_project", "4", from: a, project: p));
         Assert.Equal(6m, await EntryAsync(api, item, a));
-        var line = (await api.EntityAsync("projectLine", Ids.ProjectLine(p, item)))!;
+        JsonObject line = (await api.EntityAsync("projectLine", Ids.ProjectLine(p, item)))!;
         Assert.Equal("4", line.Str("assignedQuantity"));
         Assert.Null(line["plannedQuantity"]);
         await api.AppliedAsync(Api.Stock(item, "from_project", "1", to: a, project: p));
         Assert.Equal("3", (await api.EntityAsync("projectLine", Ids.ProjectLine(p, item)))!.Str("assignedQuantity"));
         Assert.Equal(7m, await EntryAsync(api, item, a));
 
-        var del = await api.OneAsync(Api.Delete("project", p));
+        JsonObject del = await api.OneAsync(Api.Delete("project", p));
         Assert.Equal("not_empty", del.Obj("error")!.Str("code"));
-        var delLine = await api.OneAsync(Api.Delete("projectLine", Ids.ProjectLine(p, item)));
+        JsonObject delLine = await api.OneAsync(Api.Delete("projectLine", Ids.ProjectLine(p, item)));
         Assert.Equal("not_empty", delLine.Obj("error")!.Str("code"));
     }
 
     [Fact]
     public async Task Client_created_project_line_blocks_a_duplicate_for_the_same_pair()
     {
-        var api = await server.LoginAsync();
-        var item = await api.NewItemAsync("Планований");
-        var p = await api.NewProjectAsync("План");
-        var line = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Планований");
+        Guid p = await api.NewProjectAsync("План");
+        Guid line = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("projectLine", line, J($"{{\"projectId\":\"{p}\",\"itemId\":\"{item}\",\"plannedQuantity\":\"5\"}}")));
         Assert.Equal("0", (await api.EntityAsync("projectLine", line))!.Str("assignedQuantity"));
-        var dup = await api.OneAsync(Api.Upsert("projectLine", Guid.NewGuid(), J($"{{\"projectId\":\"{p}\",\"itemId\":\"{item}\"}}")));
+        JsonObject dup = await api.OneAsync(Api.Upsert("projectLine", Guid.NewGuid(), J($"{{\"projectId\":\"{p}\",\"itemId\":\"{item}\"}}")));
         Assert.Equal("conflict", dup.Str("status"));
-        var assigned = await api.OneAsync(Api.Upsert("projectLine", line, J("{\"assignedQuantity\":\"9\"}"), (await api.EntityAsync("projectLine", line))!.Long("rev")));
+        JsonObject assigned = await api.OneAsync(Api.Upsert("projectLine", line, J("{\"assignedQuantity\":\"9\"}"), (await api.EntityAsync("projectLine", line))!.Long("rev")));
         Assert.Equal("rejected", assigned.Str("status")); // server-managed
         // moving stock into the project reuses the client created line
-        var a = await api.NewLocationAsync("Звідки");
+        Guid a = await api.NewLocationAsync("Звідки");
         await api.AppliedAsync(Api.Stock(item, "in", "3", to: a, reason: "other"));
         await api.AppliedAsync(Api.Stock(item, "to_project", "2", from: a, project: p));
         Assert.Equal("2", (await api.EntityAsync("projectLine", line))!.Str("assignedQuantity"));
@@ -146,23 +146,23 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Unit_instances_write_automatic_journal_records_and_project_counts()
     {
-        var api = await server.LoginAsync();
-        var item = await api.NewItemAsync("Осцилограф", "unit");
-        var a = await api.NewLocationAsync("Стіл");
-        var b = await api.NewLocationAsync("Шафа");
-        var p = await api.NewProjectAsync("Ремонт");
-        var inst = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Осцилограф", "unit");
+        Guid a = await api.NewLocationAsync("Стіл");
+        Guid b = await api.NewLocationAsync("Шафа");
+        Guid p = await api.NewProjectAsync("Ремонт");
+        Guid inst = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("instance", inst, J($"{{\"itemId\":\"{item}\",\"locationId\":\"{a}\",\"serialNumber\":\"SN1\"}}")));
         Assert.Equal("active", (await api.EntityAsync("instance", inst))!.Str("status"));
         await api.UpdateOkAsync("instance", inst, J($"{{\"locationId\":\"{b}\"}}"));
         await api.UpdateOkAsync("instance", inst, J($"{{\"locationId\":null,\"projectId\":\"{p}\"}}"));
         Assert.Equal("1", (await api.EntityAsync("projectLine", Ids.ProjectLine(p, item)))!.Str("assignedQuantity"));
-        var both = await api.UpdateAsync("instance", inst, J($"{{\"locationId\":\"{a}\"}}"));
+        JsonObject both = await api.UpdateAsync("instance", inst, J($"{{\"locationId\":\"{a}\"}}"));
         Assert.Equal("rejected", both.Str("status")); // location and project are exclusive
         await api.UpdateOkAsync("instance", inst, J($"{{\"projectId\":null,\"locationId\":\"{a}\"}}"));
         await api.UpdateOkAsync("instance", inst, J("{\"status\":\"retired\"}"));
 
-        var ops = await OpsAsync(api, item);
+        List<JsonObject> ops = await OpsAsync(api, item);
         Assert.Equal(new[] { "unit_in", "unit_move", "unit_to_project", "unit_from_project", "unit_out" }, ops.Select(o => o.Str("kind")!).ToArray());
         Assert.All(ops, o => Assert.Equal(inst.ToString(), o.Str("instanceId")));
         Assert.Equal(b.ToString(), ops[2].Str("fromLocationId"));
@@ -173,35 +173,35 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Instances_exist_only_for_unit_items()
     {
-        var api = await server.LoginAsync();
-        var qty = await api.NewItemAsync("Кількісний");
-        var r = await api.OneAsync(Api.Upsert("instance", Guid.NewGuid(), J($"{{\"itemId\":\"{qty}\"}}")));
+        Api api = await server.LoginAsync();
+        Guid qty = await api.NewItemAsync("Кількісний");
+        JsonObject r = await api.OneAsync(Api.Upsert("instance", Guid.NewGuid(), J($"{{\"itemId\":\"{qty}\"}}")));
         Assert.Equal("wrong_tracking_mode", r.Obj("error")!.Str("code"));
-        var unit = await api.NewItemAsync("Одиничний", "unit");
-        var stock = await api.OneAsync(Api.Stock(unit, "in", "1", reason: "other"));
+        Guid unit = await api.NewItemAsync("Одиничний", "unit");
+        JsonObject stock = await api.OneAsync(Api.Stock(unit, "in", "1", reason: "other"));
         Assert.Equal("wrong_tracking_mode", stock.Obj("error")!.Str("code"));
     }
 
     [Fact]
     public async Task Receiving_an_order_partially_then_fully_updates_lines_and_stock()
     {
-        var api = await server.LoginAsync();
-        var item = await api.NewItemAsync("Замовлений");
-        var loc = await api.NewLocationAsync("Приймання");
-        var line = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Замовлений");
+        Guid loc = await api.NewLocationAsync("Приймання");
+        Guid line = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("purchaseLine", line, J($"{{\"itemId\":\"{item}\",\"quantity\":\"10\",\"status\":\"ordered\",\"unitPrice\":{{\"amount\":\"2.5\",\"currency\":\"UAH\"}}}}")));
 
         Assert.Equal("rejected", (await api.OneAsync(Receive(line, "11", loc))).Str("status"));
-        var part = await api.AppliedAsync(Receive(line, "4", loc));
+        JsonObject part = await api.AppliedAsync(Receive(line, "4", loc));
         Assert.Equal("purchaseLine", part.Str("entityType"));
         Assert.Equal(4m, await api.TotalAsync(item));
-        var original = (await api.EntityAsync("purchaseLine", line))!;
+        JsonObject original = (await api.EntityAsync("purchaseLine", line))!;
         Assert.Equal("6", original.Str("quantity"));
         Assert.Equal("ordered", original.Str("status"));
-        var received = (await api.LiveAsync("purchaseLine")).Single(l => l.Str("status") == "received" && l.GuidOf("itemId") == item);
+        JsonObject received = (await api.LiveAsync("purchaseLine")).Single(l => l.Str("status") == "received" && l.GuidOf("itemId") == item);
         Assert.Equal("4", received.Str("quantity"));
         Assert.NotNull(received["receivedOn"]);
-        var op = (await OpsAsync(api, item)).Single();
+        JsonObject op = (await OpsAsync(api, item)).Single();
         Assert.Equal("purchase", op.Str("reason"));
         Assert.Equal(received.Str("id"), op.Str("purchaseLineId"));
 
@@ -214,13 +214,13 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Receiving_requires_an_item_and_the_ordered_status()
     {
-        var api = await server.LoginAsync();
-        var line = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid line = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("purchaseLine", line, J("{\"title\":\"Невідомий товар\",\"quantity\":\"2\",\"status\":\"ordered\"}")));
-        var r = await api.OneAsync(Receive(line, "2", null));
+        JsonObject r = await api.OneAsync(Receive(line, "2", null));
         Assert.Equal("item_required", r.Obj("error")!.Str("code"));
-        var item = await api.NewItemAsync("Ще не замовлений");
-        var l2 = Guid.NewGuid();
+        Guid item = await api.NewItemAsync("Ще не замовлений");
+        Guid l2 = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("purchaseLine", l2, J($"{{\"itemId\":\"{item}\",\"quantity\":\"2\"}}")));
         Assert.Equal("rejected", (await api.OneAsync(Receive(l2, "2", null))).Str("status"));
     }
@@ -228,13 +228,13 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Receiving_a_unit_item_creates_instances()
     {
-        var api = await server.LoginAsync();
-        var item = await api.NewItemAsync("Мультиметр", "unit");
-        var loc = await api.NewLocationAsync("Полиця приймання");
-        var line = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Мультиметр", "unit");
+        Guid loc = await api.NewLocationAsync("Полиця приймання");
+        Guid line = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("purchaseLine", line, J($"{{\"itemId\":\"{item}\",\"quantity\":\"3\",\"status\":\"ordered\",\"unitPrice\":{{\"amount\":\"450\",\"currency\":\"UAH\"}}}}")));
         await api.AppliedAsync(Receive(line, "3", loc));
-        var instances = (await api.LiveAsync("instance")).Where(i => i.GuidOf("itemId") == item).ToList();
+        List<JsonObject> instances = (await api.LiveAsync("instance")).Where(i => i.GuidOf("itemId") == item).ToList();
         Assert.Equal(3, instances.Count);
         Assert.All(instances, i =>
         {
@@ -248,11 +248,11 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Receiving_twice_with_the_same_mutation_id_changes_stock_once()
     {
-        var api = await server.LoginAsync();
-        var item = await api.NewItemAsync("Ідемпотентний");
-        var line = Guid.NewGuid();
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Ідемпотентний");
+        Guid line = Guid.NewGuid();
         await api.AppliedAsync(Api.Upsert("purchaseLine", line, J($"{{\"itemId\":\"{item}\",\"quantity\":\"5\",\"status\":\"ordered\"}}")));
-        var m = Receive(line, "5", null);
+        JsonObject m = Receive(line, "5", null);
         Assert.Equal("applied", (await api.OneAsync(m)).Str("status"));
         Assert.Equal("duplicate", (await api.OneAsync(m)).Str("status"));
         Assert.Equal(5m, await api.TotalAsync(item));

@@ -8,9 +8,9 @@ public static class StockJournal
 {
     public static async Task<Entity> RecordAsync(OpContext c, Guid id, JsonObject fields)
     {
-        var data = new JsonObject();
+        JsonObject data = new();
         SchemaValidator.ApplyDefaults(Schemas.Get(EntityTypes.StockOperation), data);
-        foreach (var kv in fields) data[kv.Key] = kv.Value?.DeepClone();
+        foreach (KeyValuePair<string, JsonNode?> kv in fields) data[kv.Key] = kv.Value?.DeepClone();
         data["occurredAt"] = Fmt.Ts(c.OccurredAt);
         data["recordedAt"] = Fmt.Ts(c.Now);
         data["deviceName"] = c.Actor.DeviceName;
@@ -22,15 +22,15 @@ public static class StockJournal
     public static async Task<(decimal previous, decimal current)> ChangeEntryAsync(OpContext c, Guid itemId, Guid? locationId,
         Func<decimal, decimal> f)
     {
-        var id = Ids.StockEntry(itemId, locationId);
-        var e = await c.Tx.GetAsync(EntityTypes.StockEntry, id);
-        var prev = e is { Live: true } ? e.Data.Dec("quantity") ?? 0m : 0m;
-        var now = f(prev);
+        Guid id = Ids.StockEntry(itemId, locationId);
+        Entity? e = await c.Tx.GetAsync(EntityTypes.StockEntry, id);
+        decimal prev = e is { Live: true } ? e.Data.Dec("quantity") ?? 0m : 0m;
+        decimal now = f(prev);
         if (now == 0)
         {
             if (e is { Live: true })
             {
-                var before = e.Clone();
+                Entity before = e.Clone();
                 e.Deleted = true;
                 e.DeletedAt = c.Now;
                 e.TrashRoot = false;
@@ -40,7 +40,7 @@ public static class StockJournal
         }
         else if (e is null)
         {
-            var data = new JsonObject
+            JsonObject data = new()
             {
                 ["itemId"] = Fmt.G(itemId), ["locationId"] = JsonX.FromGuid(locationId), ["quantity"] = Dec.Format(now),
             };
@@ -48,7 +48,7 @@ public static class StockJournal
         }
         else
         {
-            var before = e.Clone();
+            Entity before = e.Clone();
             if (e.Deleted)
             {
                 e.Deleted = false;
@@ -66,12 +66,12 @@ public static class StockJournal
     /// <summary>Finds (or creates/revives) the project line for the pair; used when an item first enters a project.</summary>
     public static async Task<Entity> EnsureLineAsync(OpContext c, Guid projectId, Guid itemId)
     {
-        var lines = await c.Tx.ListAsync(EntityTypes.ProjectLine, new EntityFilter("projectId", FilterOp.Eq, Fmt.G(projectId)), true);
-        var line = lines.FirstOrDefault(l => l.Data.GuidOf("itemId") == itemId && l.Live)
-                   ?? lines.FirstOrDefault(l => l.Data.GuidOf("itemId") == itemId);
+        IReadOnlyList<Entity> lines = await c.Tx.ListAsync(EntityTypes.ProjectLine, new EntityFilter("projectId", FilterOp.Eq, Fmt.G(projectId)), true);
+        Entity? line = lines.FirstOrDefault(l => l.Data.GuidOf("itemId") == itemId && l.Live)
+                       ?? lines.FirstOrDefault(l => l.Data.GuidOf("itemId") == itemId);
         if (line is null)
         {
-            var data = new JsonObject
+            JsonObject data = new()
             {
                 ["projectId"] = Fmt.G(projectId), ["itemId"] = Fmt.G(itemId), ["plannedQuantity"] = null,
                 ["assignedQuantity"] = "0", ["note"] = null,
@@ -80,7 +80,7 @@ public static class StockJournal
         }
         if (line.Deleted)
         {
-            var before = line.Clone();
+            Entity before = line.Clone();
             line.Deleted = false;
             line.DeletedAt = null;
             line.DeletedDevice = null;
@@ -96,27 +96,27 @@ public static class StockJournal
 
     public static async Task SetAssignedAsync(OpContext c, Entity line, decimal value)
     {
-        var text = Dec.Format(value);
+        string text = Dec.Format(value);
         if (line.Data.Str("assignedQuantity") == text) return;
         await c.Writer.ModifyAsync(c, line, d => d["assignedQuantity"] = text);
     }
 
     public static async Task AddAssignedAsync(OpContext c, Guid projectId, Guid itemId, decimal delta)
     {
-        var line = await EnsureLineAsync(c, projectId, itemId);
+        Entity line = await EnsureLineAsync(c, projectId, itemId);
         await SetAssignedAsync(c, line, (line.Data.Dec("assignedQuantity") ?? 0m) + delta);
     }
 
     /// <summary>For unit items assignedQuantity is the number of active instances in the project.</summary>
     public static async Task RecomputeUnitLineAsync(OpContext c, Guid projectId, Guid itemId, bool createIfMissing)
     {
-        var instances = await c.Tx.ListAsync(EntityTypes.Instance, new EntityFilter("itemId", FilterOp.Eq, Fmt.G(itemId)));
-        var count = instances.Count(i => i.Data.GuidOf("projectId") == projectId && i.Data.Str("status") == "active");
+        IReadOnlyList<Entity> instances = await c.Tx.ListAsync(EntityTypes.Instance, new EntityFilter("itemId", FilterOp.Eq, Fmt.G(itemId)));
+        int count = instances.Count(i => i.Data.GuidOf("projectId") == projectId && i.Data.Str("status") == "active");
         Entity? line;
         if (createIfMissing) line = await EnsureLineAsync(c, projectId, itemId);
         else
         {
-            var lines = await c.Tx.ListAsync(EntityTypes.ProjectLine, new EntityFilter("projectId", FilterOp.Eq, Fmt.G(projectId)));
+            IReadOnlyList<Entity> lines = await c.Tx.ListAsync(EntityTypes.ProjectLine, new EntityFilter("projectId", FilterOp.Eq, Fmt.G(projectId)));
             line = lines.FirstOrDefault(l => l.Data.GuidOf("itemId") == itemId);
         }
         if (line is not null) await SetAssignedAsync(c, line, count);
@@ -124,7 +124,7 @@ public static class StockJournal
 
     public static async Task RecordUnitOpAsync(OpContext c, string kind, Entity instance, Guid? from, Guid? to, Guid? projectId)
     {
-        var f = new JsonObject
+        JsonObject f = new()
         {
             ["itemId"] = instance.Data.Str("itemId"), ["kind"] = kind, ["quantity"] = "1",
             ["fromLocationId"] = JsonX.FromGuid(from), ["toLocationId"] = JsonX.FromGuid(to),

@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Threading.Channels;
 using Microsoft.AspNetCore.Http.Features;
-using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Net.Http.Headers;
 using Npgsql;
 using Wsi.Application;
@@ -28,24 +29,24 @@ public static class Endpoints
 
     private static string? H(HttpContext c, string name)
     {
-        var v = c.Request.Headers[name].ToString();
+        string v = c.Request.Headers[name].ToString();
         return v.Length == 0 ? null : v;
     }
 
     private static int IntParam(HttpContext c, string name, int def, int min = int.MinValue, int max = int.MaxValue)
     {
-        var s = c.Request.Query[name].ToString();
+        string s = c.Request.Query[name].ToString();
         if (s.Length == 0) return def;
-        if (!int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) || v < min || v > max)
+        if (!int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) || v < min || v > max)
             throw new DomainException(ErrorCodes.BadRequest, $"Query parameter {name} is invalid");
         return v;
     }
 
     private static Guid? GuidParam(HttpContext c, string name)
     {
-        var s = c.Request.Query[name].ToString();
+        string s = c.Request.Query[name].ToString();
         if (s.Length == 0) return null;
-        return Guid.TryParse(s, out var g) ? g : throw new DomainException(ErrorCodes.BadRequest, $"Query parameter {name} is not a UUID");
+        return Guid.TryParse(s, out Guid g) ? g : throw new DomainException(ErrorCodes.BadRequest, $"Query parameter {name} is not a UUID");
     }
 
     private static RouteHandlerBuilder Op(this RouteHandlerBuilder b, string summary) => b.WithSummary(summary);
@@ -56,7 +57,7 @@ public static class Endpoints
         {
             try
             {
-                await using var c = ds.CreateCommand("SELECT 1");
+                await using NpgsqlCommand c = ds.CreateCommand("SELECT 1");
                 await c.ExecuteScalarAsync(ct);
                 return Results.Json(new { status = "ok" });
             }
@@ -70,9 +71,9 @@ public static class Endpoints
 
         app.MapPost(V1 + "/auth/login", async (HttpContext ctx, IAuthenticator auth, CancellationToken ct) =>
         {
-            var body = await BodyAsync(ctx.Request, ct);
-            var actor = ApiActor.Of(ctx);
-            var token = await auth.LoginAsync(body.Str("password"), ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            JsonObject body = await BodyAsync(ctx.Request, ct);
+            ActorContext actor = ApiActor.Of(ctx);
+            string token = await auth.LoginAsync(body.Str("password"), ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 actor.ClientId, actor.DeviceName, ct);
             return J(new JsonObject { ["token"] = token, ["tokenType"] = "Bearer" });
         }).Op("Log in with the shared password");
@@ -89,8 +90,8 @@ public static class Endpoints
         // --- sync ---
         app.MapGet(V1 + "/sync/changes", async (HttpContext ctx, SyncService sync, CancellationToken ct) =>
         {
-            var since = 0L;
-            var s = ctx.Request.Query["since"].ToString();
+            long since = 0L;
+            string s = ctx.Request.Query["since"].ToString();
             if (s.Length > 0 && !long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out since))
                 throw new DomainException(ErrorCodes.BadRequest, "since must be an integer");
             int? limit = ctx.Request.Query.ContainsKey("limit") ? IntParam(ctx, "limit", 500, 1) : null;
@@ -106,18 +107,18 @@ public static class Endpoints
             ctx.Response.Headers.CacheControl = "no-cache";
             ctx.Response.Headers["X-Accel-Buffering"] = "no";
             ctx.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
-            var (reader, sub) = hub.Subscribe();
+            (ChannelReader<long> reader, IDisposable sub) = hub.Subscribe();
             using (sub)
             {
                 await ctx.Response.WriteAsync(": connected\n\n", ct);
                 await ctx.Response.Body.FlushAsync(ct);
                 while (!ct.IsCancellationRequested)
                 {
-                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
                     timeout.CancelAfter(TimeSpan.FromSeconds(15));
                     try
                     {
-                        var latest = await reader.ReadAsync(timeout.Token);
+                        long latest = await reader.ReadAsync(timeout.Token);
                         await ctx.Response.WriteAsync($"event: rev\ndata: {{\"latestRev\":{latest},\"epoch\":\"{hub.Epoch}\"}}\n\n", ct);
                     }
                     catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -132,31 +133,31 @@ public static class Endpoints
         // --- search ---
         app.MapPost(V1 + "/search/items", async (HttpContext ctx, SearchService search, CancellationToken ct) =>
         {
-            var body = await BodyAsync(ctx.Request, ct);
-            var (query, errors) = ItemQuery.Parse(body.Obj("query"));
+            JsonObject body = await BodyAsync(ctx.Request, ct);
+            (ItemQuery query, Dictionary<string, string> errors) = ItemQuery.Parse(body.Obj("query"));
             if (errors.Count > 0)
             {
-                var fe = new JsonObject();
-                foreach (var kv in errors) fe[$"query.{kv.Key}"] = kv.Value;
+                JsonObject fe = new();
+                foreach (KeyValuePair<string, string> kv in errors) fe[$"query.{kv.Key}"] = kv.Value;
                 throw new DomainException(ErrorCodes.ValidationFailed, "Invalid query", new JsonObject { ["fieldErrors"] = fe });
             }
-            var limit = body["limit"].IsNull() ? 50 : (int)(body.Long("limit") ?? -1);
-            var offset = body["offset"].IsNull() ? 0 : (int)(body.Long("offset") ?? -1);
+            int limit = body["limit"].IsNull() ? 50 : (int)(body.Long("limit") ?? -1);
+            int offset = body["offset"].IsNull() ? 0 : (int)(body.Long("offset") ?? -1);
             if (limit < 1 || limit > 500 || offset < 0) throw new DomainException(ErrorCodes.BadRequest, "limit must be 1..500 and offset >= 0");
-            var (total, hits) = search.SearchItems(query, limit, offset);
-            var arr = new JsonArray();
-            foreach (var h in hits) arr.Add(new JsonObject { ["itemId"] = Fmt.G(h.Id), ["score"] = h.Score });
+            (int total, List<Hit> hits) = search.SearchItems(query, limit, offset);
+            JsonArray arr = new();
+            foreach (Hit h in hits) arr.Add(new JsonObject { ["itemId"] = Fmt.G(h.Id), ["score"] = h.Score });
             return J(new JsonObject { ["total"] = total, ["hits"] = arr });
         }).Op("Search items with filters");
 
         app.MapGet(V1 + "/search/global", (HttpContext ctx, SearchService search) =>
         {
-            var limit = IntParam(ctx, "limit", 20, 1, 100);
-            var (items, locs, projs, code) = search.Global(ctx.Request.Query["q"].ToString(), limit);
+            int limit = IntParam(ctx, "limit", 20, 1, 100);
+            (List<Hit> items, List<Hit> locs, List<Hit> projs, (string Kind, Guid Id)? code) = search.Global(ctx.Request.Query["q"].ToString(), limit);
             JsonArray Hits(IEnumerable<Hit> h)
             {
-                var a = new JsonArray();
-                foreach (var x in h) a.Add(new JsonObject { ["id"] = Fmt.G(x.Id), ["score"] = x.Score });
+                JsonArray a = new();
+                foreach (Hit x in h) a.Add(new JsonObject { ["id"] = Fmt.G(x.Id), ["score"] = x.Score });
                 return a;
             }
             return J(new JsonObject
@@ -170,20 +171,20 @@ public static class Endpoints
         app.MapPut(V1 + "/attachments/{id:guid}", async (Guid id, HttpContext ctx, AttachmentService svc, CancellationToken ct) =>
         {
             ctx.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = null;
-            var headers = new AttachmentService.UploadHeaders(H(ctx, "Content-Type"), H(ctx, "X-Owner-Type"), H(ctx, "X-Owner-Id"),
+            AttachmentService.UploadHeaders headers = new(H(ctx, "Content-Type"), H(ctx, "X-Owner-Type"), H(ctx, "X-Owner-Id"),
                 H(ctx, "X-File-Name"), H(ctx, "X-Content-SHA256"));
-            var (status, body) = await svc.UploadAsync(id, headers, ctx.Request.Body, ApiActor.Of(ctx), ct);
+            (int status, JsonObject body) = await svc.UploadAsync(id, headers, ctx.Request.Body, ApiActor.Of(ctx), ct);
             return J(body, status);
         }).Op("Upload an attachment (raw body)");
 
         app.MapGet(V1 + "/attachments/{id:guid}/content", async (Guid id, HttpContext ctx, IStore store, IFileStorage files) =>
         {
-            var e = await store.ReadAsync(tx => tx.GetAsync(EntityTypes.Attachment, id), ctx.RequestAborted);
+            Entity? e = await store.ReadAsync(tx => tx.GetAsync(EntityTypes.Attachment, id), ctx.RequestAborted);
             if (e is null || !e.Live) throw new DomainException(ErrorCodes.NotFound, "Attachment was not found");
-            var sha = e.Data.Str("sha256")!;
-            var stream = files.OpenBlob(sha) ?? throw new DomainException(ErrorCodes.NotFound, "Attachment content is missing");
-            var name = e.Data.Str("fileName") ?? "file";
-            var ascii = new string(name.Select(ch => ch is >= ' ' and < '\u007f' and not '"' and not '\\' ? ch : '_').ToArray());
+            string sha = e.Data.Str("sha256")!;
+            Stream stream = files.OpenBlob(sha) ?? throw new DomainException(ErrorCodes.NotFound, "Attachment content is missing");
+            string name = e.Data.Str("fileName") ?? "file";
+            string ascii = new(name.Select(ch => ch is >= ' ' and < '\u007f' and not '"' and not '\\' ? ch : '_').ToArray());
             ctx.Response.Headers.ContentDisposition = $"inline; filename=\"{ascii}\"; filename*=UTF-8''{Uri.EscapeDataString(name)}";
             ctx.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
             return Results.File(stream, e.Data.Str("mimeType") ?? "application/octet-stream", null, null,
@@ -192,11 +193,11 @@ public static class Endpoints
 
         app.MapGet(V1 + "/attachments/{id:guid}/thumb", async (Guid id, HttpContext ctx, IStore store, IFileStorage files) =>
         {
-            var size = IntParam(ctx, "size", 256);
+            int size = IntParam(ctx, "size", 256);
             if (size is not (256 or 1024)) throw new DomainException(ErrorCodes.BadRequest, "size must be 256 or 1024");
-            var e = await store.ReadAsync(tx => tx.GetAsync(EntityTypes.Attachment, id), ctx.RequestAborted);
+            Entity? e = await store.ReadAsync(tx => tx.GetAsync(EntityTypes.Attachment, id), ctx.RequestAborted);
             if (e is null || !e.Live) throw new DomainException(ErrorCodes.NotFound, "Attachment was not found");
-            var path = e.Data.Bool("hasThumbnail") ? files.ThumbPath(id, size) : null;
+            string? path = e.Data.Bool("hasThumbnail") ? files.ThumbPath(id, size) : null;
             if (path is null) throw new DomainException(ErrorCodes.ThumbnailNotAvailable, "No thumbnail is available");
             ctx.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
             return Results.File(path, path.EndsWith(".png", StringComparison.Ordinal) ? "image/png" : "image/jpeg", null, null,
@@ -222,7 +223,7 @@ public static class Endpoints
         // --- jobs, import, export, backups ---
         app.MapGet(V1 + "/jobs/{id:guid}", async (Guid id, IJobQueue jobs, CancellationToken ct) =>
         {
-            var j = await jobs.GetAsync(id, ct) ?? throw new DomainException(ErrorCodes.NotFound, "Job was not found");
+            JobInfo j = await jobs.GetAsync(id, ct) ?? throw new DomainException(ErrorCodes.NotFound, "Job was not found");
             return J(new JsonObject
             {
                 ["id"] = Fmt.G(j.Id), ["kind"] = j.Kind, ["status"] = j.Status,
@@ -232,14 +233,14 @@ public static class Endpoints
 
         app.MapPost(V1 + "/imports", async (HttpContext ctx, ImportService import, CancellationToken ct) =>
         {
-            var name = H(ctx, "X-File-Name");
+            string? name = H(ctx, "X-File-Name");
             try { name = name is null ? null : Uri.UnescapeDataString(name); } catch (UriFormatException) { }
             return J(await import.UploadAsync(ctx.Request.Body, name, ct));
         }).Op("Upload a CSV file for import and get a preview");
 
         app.MapPost(V1 + "/imports/{id:guid}/commit", async (Guid id, HttpContext ctx, ImportService import, CancellationToken ct) =>
         {
-            var jobId = await import.CommitAsync(id, await BodyAsync(ctx.Request, ct), ct);
+            Guid jobId = await import.CommitAsync(id, await BodyAsync(ctx.Request, ct), ct);
             return J(new JsonObject { ["jobId"] = Fmt.G(jobId) }, 202);
         }).Op("Start the import with a column mapping");
 
@@ -262,7 +263,7 @@ public static class Endpoints
 
         app.MapPost(V1 + "/backups", async (IJobQueue jobs, CancellationToken ct) =>
         {
-            var id = await jobs.EnqueueAsync("backup", new JsonObject { ["kind"] = "manual" }, ct);
+            Guid id = await jobs.EnqueueAsync("backup", new JsonObject { ["kind"] = "manual" }, ct);
             return J(new JsonObject { ["jobId"] = Fmt.G(id) }, 202);
         }).Op("Start a manual backup");
 
@@ -280,24 +281,24 @@ public static class OpenApi
 
     public static JsonObject Build(EndpointDataSource source)
     {
-        var paths = new JsonObject();
-        foreach (var ep in source.Endpoints.OfType<RouteEndpoint>().OrderBy(e => e.RoutePattern.RawText, StringComparer.Ordinal))
+        JsonObject paths = new();
+        foreach (RouteEndpoint ep in source.Endpoints.OfType<RouteEndpoint>().OrderBy(e => e.RoutePattern.RawText, StringComparer.Ordinal))
         {
-            var raw = ep.RoutePattern.RawText ?? "";
-            var path = System.Text.RegularExpressions.Regex.Replace(raw, @"\{(\w+)(:[^}]*)?\}", "{$1}");
-            var methods = ep.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [];
-            var summary = ep.Metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IEndpointSummaryMetadata>()?.Summary;
+            string raw = ep.RoutePattern.RawText ?? "";
+            string path = System.Text.RegularExpressions.Regex.Replace(raw, @"\{(\w+)(:[^}]*)?\}", "{$1}");
+            IReadOnlyList<string> methods = ep.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [];
+            string? summary = ep.Metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IEndpointSummaryMetadata>()?.Summary;
             if (paths[path] is not JsonObject item) paths[path] = item = new JsonObject();
-            foreach (var m in methods)
+            foreach (string m in methods)
             {
-                var parameters = new JsonArray();
-                foreach (var seg in ep.RoutePattern.Parameters)
+                JsonArray parameters = new();
+                foreach (RoutePatternParameterPart seg in ep.RoutePattern.Parameters)
                     parameters.Add(new JsonObject
                     {
                         ["name"] = seg.Name, ["in"] = "path", ["required"] = true,
                         ["schema"] = new JsonObject { ["type"] = "string" },
                     });
-                var op = new JsonObject
+                JsonObject op = new()
                 {
                     ["summary"] = summary, ["parameters"] = parameters,
                     ["responses"] = new JsonObject

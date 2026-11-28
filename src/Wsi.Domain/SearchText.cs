@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace Wsi.Domain;
@@ -19,9 +18,9 @@ public static class SearchText
     public static string N(string? s)
     {
         if (string.IsNullOrEmpty(s)) return "";
-        var t = s.Normalize(NormalizationForm.FormKC).ToLowerInvariant().Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(t.Length);
-        foreach (var ch in t)
+        string t = s.Normalize(NormalizationForm.FormKC).ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        StringBuilder sb = new(t.Length);
+        foreach (char ch in t)
         {
             if (ch >= '\u0300' && ch <= '\u036F') continue;
             switch (ch)
@@ -39,9 +38,9 @@ public static class SearchText
     public static string T(string token)
     {
         StringBuilder? sb = null;
-        for (var i = 0; i < token.Length; i++)
+        for (int i = 0; i < token.Length; i++)
         {
-            if (Translit.TryGetValue(token[i], out var rep))
+            if (Translit.TryGetValue(token[i], out string? rep))
             {
                 sb ??= new StringBuilder(token, 0, i, token.Length + 8);
                 sb.Append(rep);
@@ -54,11 +53,11 @@ public static class SearchText
     /// <summary>Tokens of an already normalised text (no part splitting).</summary>
     public static List<string> RawTokens(string normalized)
     {
-        var res = new List<string>();
-        var sb = new StringBuilder();
-        for (var i = 0; i < normalized.Length; i++)
+        List<string> res = new();
+        StringBuilder sb = new();
+        for (int i = 0; i < normalized.Length; i++)
         {
-            var c = normalized[i];
+            char c = normalized[i];
             if (char.IsLetterOrDigit(c)) { sb.Append(c); continue; }
             if ((c == '.' || c == ',') && sb.Length > 0 && char.IsDigit(sb[^1]) &&
                 i + 1 < normalized.Length && char.IsDigit(normalized[i + 1]))
@@ -78,23 +77,23 @@ public static class SearchText
     /// <summary>Index token set: tokens plus parts split at letter/digit transitions.</summary>
     public static HashSet<string> IndexTokens(string? text)
     {
-        var set = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var tok in RawTokens(N(text)))
+        HashSet<string> set = new(StringComparer.Ordinal);
+        foreach (string tok in RawTokens(N(text)))
         {
             set.Add(tok);
-            foreach (var p in Parts(tok)) set.Add(p);
+            foreach (string p in Parts(tok)) set.Add(p);
         }
         return set;
     }
 
     public static IEnumerable<string> Parts(string token)
     {
-        var runs = new List<string>();
-        var sb = new StringBuilder();
+        List<string> runs = new();
+        StringBuilder sb = new();
         bool? digit = null;
-        foreach (var c in token)
+        foreach (char c in token)
         {
-            var d = char.IsDigit(c) || c == '.';
+            bool d = char.IsDigit(c) || c == '.';
             if (digit is not null && d != digit)
             {
                 runs.Add(sb.ToString());
@@ -111,18 +110,18 @@ public static class SearchText
     public static int Osa(string a, string b, int max)
     {
         if (Math.Abs(a.Length - b.Length) > max) return max + 1;
-        var n = a.Length;
-        var m = b.Length;
-        var d = new int[n + 1, m + 1];
-        for (var i = 0; i <= n; i++) d[i, 0] = i;
-        for (var j = 0; j <= m; j++) d[0, j] = j;
-        for (var i = 1; i <= n; i++)
+        int n = a.Length;
+        int m = b.Length;
+        int[,] d = new int[n + 1, m + 1];
+        for (int i = 0; i <= n; i++) d[i, 0] = i;
+        for (int j = 0; j <= m; j++) d[0, j] = j;
+        for (int i = 1; i <= n; i++)
         {
-            var rowMin = int.MaxValue;
-            for (var j = 1; j <= m; j++)
+            int rowMin = int.MaxValue;
+            for (int j = 1; j <= m; j++)
             {
-                var cost = a[i - 1] == b[j - 1] ? 0 : 1;
-                var v = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
+                int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                int v = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
                 if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
                     v = Math.Min(v, d[i - 2, j - 2] + 1);
                 d[i, j] = v;

@@ -2,9 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.ResponseCompression;
-using Microsoft.Extensions.Logging.Console;
 using Npgsql;
 using Wsi.Application;
 using Wsi.Domain;
@@ -22,12 +20,12 @@ public static class WsiHost
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
-        var builder = WebApplication.CreateBuilder(args);
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
         if (overrides is not null) builder.Configuration.AddInMemoryCollection(overrides);
-        var cfg = builder.Configuration;
+        ConfigurationManager cfg = builder.Configuration;
 
-        var options = LoadOptions(cfg);
-        var connection = BuildConnectionString(cfg);
+        WsiOptions options = LoadOptions(cfg);
+        string connection = BuildConnectionString(cfg);
 
         builder.Logging.ClearProviders();
         builder.Logging.AddJsonConsole(o =>
@@ -37,7 +35,7 @@ public static class WsiHost
             o.TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z' ";
             o.JsonWriterOptions = new System.Text.Json.JsonWriterOptions { Indented = false };
         });
-        builder.Logging.SetMinimumLevel(Enum.TryParse<LogLevel>(cfg["LOG_LEVEL"], true, out var lvl) ? lvl : LogLevel.Information);
+        builder.Logging.SetMinimumLevel(Enum.TryParse<LogLevel>(cfg["LOG_LEVEL"], true, out LogLevel lvl) ? lvl : LogLevel.Information);
         builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
         builder.Services.AddWsi(options, connection);
@@ -49,21 +47,21 @@ public static class WsiHost
         });
         builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 
-        var port = int.TryParse(cfg["PORT"], out var p) ? p : 8080;
-        var certPath = cfg["TLS_CERT_PATH"];
-        var keyPath = cfg["TLS_KEY_PATH"];
+        int port = int.TryParse(cfg["PORT"], out int p) ? p : 8080;
+        string? certPath = cfg["TLS_CERT_PATH"];
+        string? keyPath = cfg["TLS_KEY_PATH"];
         builder.WebHost.ConfigureKestrel(k =>
         {
             k.Limits.MaxRequestBodySize = null;
             k.Limits.MinRequestBodyDataRate = null;
             k.AddServerHeader = false;
-            var tls = !string.IsNullOrEmpty(certPath) && !string.IsNullOrEmpty(keyPath);
-            var external = new[] { "urls", "ASPNETCORE_URLS", "HTTP_PORTS", "ASPNETCORE_HTTP_PORTS" }.Any(key => cfg[key] is not null);
+            bool tls = !string.IsNullOrEmpty(certPath) && !string.IsNullOrEmpty(keyPath);
+            bool external = new[] { "urls", "ASPNETCORE_URLS", "HTTP_PORTS", "ASPNETCORE_HTTP_PORTS" }.Any(key => cfg[key] is not null);
             if (tls) k.ListenAnyIP(port, l => l.UseHttps(X509Certificate2.CreateFromPemFile(certPath!, keyPath)));
             else if (!external) k.ListenAnyIP(port);
         });
 
-        var app = builder.Build();
+        WebApplication app = builder.Build();
         app.UseMiddleware<ErrorMiddleware>();
         app.UseResponseCompression();
         app.UseMiddleware<RequestContextMiddleware>();
@@ -75,17 +73,17 @@ public static class WsiHost
 
     public static WsiOptions LoadOptions(IConfiguration cfg)
     {
-        var password = cfg["APP_PASSWORD"];
+        string? password = cfg["APP_PASSWORD"];
         if (string.IsNullOrWhiteSpace(password))
             throw new InvalidOperationException("APP_PASSWORD is not set. Set it in the .env file (see .env.example).");
         string Get(string key, string def) => string.IsNullOrWhiteSpace(cfg[key]) ? def : cfg[key]!;
-        int GetInt(string key, int def) => int.TryParse(cfg[key], out var v) ? v : def;
+        int GetInt(string key, int def) => int.TryParse(cfg[key], out int v) ? v : def;
         return new WsiOptions
         {
             AppPassword = password,
             DefaultCurrency = Get("DEFAULT_CURRENCY", "UAH"),
             TrashRetentionDays = GetInt("TRASH_RETENTION_DAYS", 30),
-            MaxUploadBytes = long.TryParse(cfg["MAX_UPLOAD_BYTES"], out var m) ? m : 0,
+            MaxUploadBytes = long.TryParse(cfg["MAX_UPLOAD_BYTES"], out long m) ? m : 0,
             BackupCron = Get("BACKUP_CRON", "0 3 * * *"),
             BackupKeep = GetInt("BACKUP_KEEP", 14),
             TimeZone = Get("TZ", "Europe/Kyiv"),
@@ -99,10 +97,10 @@ public static class WsiHost
     public static string BuildConnectionString(IConfiguration cfg)
     {
         if (!string.IsNullOrWhiteSpace(cfg["DB_CONNECTION_STRING"])) return cfg["DB_CONNECTION_STRING"]!;
-        var b = new NpgsqlConnectionStringBuilder
+        NpgsqlConnectionStringBuilder b = new()
         {
             Host = cfg["DB_HOST"] ?? "localhost",
-            Port = int.TryParse(cfg["DB_PORT"], out var p) ? p : 5432,
+            Port = int.TryParse(cfg["DB_PORT"], out int p) ? p : 5432,
             Database = cfg["POSTGRES_DB"] ?? "wsi",
             Username = cfg["POSTGRES_USER"] ?? "wsi",
             Password = cfg["POSTGRES_PASSWORD"] ?? "",
@@ -115,12 +113,12 @@ public static class WsiHost
     {
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
-            var port = Environment.GetEnvironmentVariable("PORT") ?? "8080";
-            var scheme = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TLS_CERT_PATH")) ? "http" : "https";
-            var handler = new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, _, _, _) => true };
-            using var c = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(4) };
-            var r = await c.GetAsync($"{scheme}://localhost:{port}/healthz");
+            using HttpClient http = new() { Timeout = TimeSpan.FromSeconds(4) };
+            string port = Environment.GetEnvironmentVariable("PORT") ?? "8080";
+            string scheme = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TLS_CERT_PATH")) ? "http" : "https";
+            HttpClientHandler handler = new() { ServerCertificateCustomValidationCallback = (_, _, _, _) => true };
+            using HttpClient c = new(handler) { Timeout = TimeSpan.FromSeconds(4) };
+            HttpResponseMessage r = await c.GetAsync($"{scheme}://localhost:{port}/healthz");
             return r.IsSuccessStatusCode ? 0 : 1;
         }
         catch (HttpRequestException) { return 1; }
@@ -181,12 +179,12 @@ public static class Problem
         ctx.Response.ContentType = "application/problem+json; charset=utf-8";
         if (code == ErrorCodes.RateLimited && details?.Long("retryAfterSeconds") is { } ra)
             ctx.Response.Headers.RetryAfter = ra.ToString(CultureInfo.InvariantCulture);
-        var body = new JsonObject
+        JsonObject body = new()
         {
             ["type"] = "about:blank", ["title"] = code.Replace('_', ' '), ["status"] = status, ["code"] = code, ["message"] = message,
             ["details"] = details?.DeepClone(), ["traceId"] = ctx.TraceIdentifier,
         };
-        if (extra is not null) foreach (var kv in extra) body[kv.Key] = kv.Value?.DeepClone();
+        if (extra is not null) foreach (KeyValuePair<string, JsonNode?> kv in extra) body[kv.Key] = kv.Value?.DeepClone();
         await ctx.Response.WriteAsync(body.ToJson());
     }
 }
@@ -198,10 +196,10 @@ public sealed class RequestContextMiddleware(RequestDelegate next, ILogger<Reque
     {
         if (ctx.Request.Path != "/healthz")
         {
-            var v = ctx.Request.Headers["X-Contract-Version"].ToString();
+            string v = ctx.Request.Headers["X-Contract-Version"].ToString();
             if (v.Length > 0)
             {
-                var major = v.Split('.')[0];
+                string major = v.Split('.')[0];
                 if (major != WsiHost.ContractVersion.Split('.')[0])
                 {
                     await Problem.WriteAsync(ctx, 426, ErrorCodes.ContractUnsupported,
@@ -213,13 +211,13 @@ public sealed class RequestContextMiddleware(RequestDelegate next, ILogger<Reque
         }
         ctx.Response.OnStarting(() =>
         {
-            var h = ctx.Response.Headers;
+            IHeaderDictionary h = ctx.Response.Headers;
             h["X-Content-Type-Options"] = "nosniff";
             if (!h.ContainsKey("Cache-Control") && (ctx.Response.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) ?? false))
                 h["Cache-Control"] = "no-store";
             return Task.CompletedTask;
         });
-        var actor = ApiActor.From(ctx);
+        ActorContext actor = ApiActor.From(ctx);
         ctx.Items["actor"] = actor;
         using (log.BeginScope(new Dictionary<string, object?>
                {
@@ -233,9 +231,9 @@ public static class ApiActor
 {
     public static ActorContext From(HttpContext ctx)
     {
-        var client = ctx.Request.Headers["X-Client-Id"].ToString();
-        var raw = ctx.Request.Headers["X-Device-Name"].ToString();
-        var device = "unknown";
+        string client = ctx.Request.Headers["X-Client-Id"].ToString();
+        string raw = ctx.Request.Headers["X-Device-Name"].ToString();
+        string device = "unknown";
         if (raw.Length > 0)
         {
             try { device = Uri.UnescapeDataString(raw); }
@@ -255,11 +253,11 @@ public sealed class AuthMiddleware(RequestDelegate next)
 
     public async Task InvokeAsync(HttpContext ctx, IAuthenticator auth)
     {
-        var path = ctx.Request.Path.Value ?? "";
+        string path = ctx.Request.Path.Value ?? "";
         if (path.StartsWith("/api/v1/", StringComparison.Ordinal) && !Public.Contains(path.TrimEnd('/')))
         {
-            var header = ctx.Request.Headers.Authorization.ToString();
-            var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : "";
+            string header = ctx.Request.Headers.Authorization.ToString();
+            string token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : "";
             if (token.Length == 0 || !await auth.ValidateAsync(token, ctx.RequestAborted))
             {
                 await Problem.WriteAsync(ctx, 401, ErrorCodes.Unauthorized, "Missing or invalid token", null);

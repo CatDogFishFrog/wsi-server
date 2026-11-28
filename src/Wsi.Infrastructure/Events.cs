@@ -25,24 +25,24 @@ public sealed class OutboxDispatcher(NpgsqlDataSource ds, IEnumerable<IEventSubs
         {
             while (true)
             {
-                var batch = new List<OutboxEvent>();
-                await using (var c = ds.CreateCommand("SELECT id, type, payload::text FROM outbox WHERE dispatched_at IS NULL ORDER BY id LIMIT 100"))
-                await using (var r = await c.ExecuteReaderAsync(ct))
+                List<OutboxEvent> batch = new();
+                await using (NpgsqlCommand c = ds.CreateCommand("SELECT id, type, payload::text FROM outbox WHERE dispatched_at IS NULL ORDER BY id LIMIT 100"))
+                await using (NpgsqlDataReader r = await c.ExecuteReaderAsync(ct))
                     while (await r.ReadAsync(ct))
                         batch.Add(new OutboxEvent(r.GetInt64(0), r.GetString(1), (JsonObject)JsonNode.Parse(r.GetString(2))!));
                 if (batch.Count == 0) return;
-                foreach (var ev in batch)
+                foreach (OutboxEvent ev in batch)
                 {
                     try
                     {
-                        foreach (var s in _subs.Where(s => s.Handles(ev.Type))) await s.HandleAsync(ev, ct);
+                        foreach (IEventSubscriber s in _subs.Where(s => s.Handles(ev.Type))) await s.HandleAsync(ev, ct);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
                         log.LogError(ex, "Delivery of event {EventId} ({Type}) failed; will retry", ev.Id, ev.Type);
                         return;
                     }
-                    await using var u = ds.CreateCommand("UPDATE outbox SET dispatched_at = now() WHERE id = $1");
+                    await using NpgsqlCommand u = ds.CreateCommand("UPDATE outbox SET dispatched_at = now() WHERE id = $1");
                     u.Parameters.Add(new NpgsqlParameter { Value = ev.Id });
                     await u.ExecuteNonQueryAsync(ct);
                 }
@@ -76,12 +76,12 @@ public sealed class CatalogSubscriber(CatalogModel model, IStore store) : IEvent
     public async Task HandleAsync(OutboxEvent ev, CancellationToken ct)
     {
         if (ev.Payload["changed"] is not JsonArray changed) return;
-        foreach (var group in changed.OfType<JsonObject>().GroupBy(c => c.Str("t")!))
+        foreach (IGrouping<string, JsonObject> group in changed.OfType<JsonObject>().GroupBy(c => c.Str("t")!))
         {
             if (!CatalogModel.TrackedTypes.Contains(group.Key)) continue;
-            var ids = group.Select(g => g.GuidOf("id")!.Value).Distinct().ToList();
-            var entities = (await store.ReadAsync(tx => tx.GetManyAsync(group.Key, ids), ct)).ToDictionary(e => e.Id);
-            foreach (var id in ids) model.Apply(group.Key, id, entities.GetValueOrDefault(id));
+            List<Guid> ids = group.Select(g => g.GuidOf("id")!.Value).Distinct().ToList();
+            Dictionary<Guid, Entity> entities = (await store.ReadAsync(tx => tx.GetManyAsync(group.Key, ids), ct)).ToDictionary(e => e.Id);
+            foreach (Guid id in ids) model.Apply(group.Key, id, entities.GetValueOrDefault(id));
         }
     }
 }
@@ -96,15 +96,15 @@ public sealed class SseHub(InstanceInfo info) : IEventSubscriber
 
     public Task HandleAsync(OutboxEvent ev, CancellationToken ct)
     {
-        var latest = ev.Payload.Long("latestRev") ?? 0;
+        long latest = ev.Payload.Long("latestRev") ?? 0;
         lock (_lock)
-            foreach (var c in _channels) c.Writer.TryWrite(latest);
+            foreach (Channel<long> c in _channels) c.Writer.TryWrite(latest);
         return Task.CompletedTask;
     }
 
     public (ChannelReader<long> Reader, IDisposable Subscription) Subscribe()
     {
-        var ch = Channel.CreateBounded<long>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest });
+        Channel<long> ch = Channel.CreateBounded<long>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest });
         lock (_lock) _channels.Add(ch);
         return (ch.Reader, new Unsub(() => { lock (_lock) _channels.Remove(ch); }));
     }

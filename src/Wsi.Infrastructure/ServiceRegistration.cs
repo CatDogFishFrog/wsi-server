@@ -20,12 +20,12 @@ public static class ServiceRegistration
         s.AddSingleton<IStore, PgStore>();
 
         s.AddSingleton<EntityWriter>();
-        foreach (var rules in new EntityRules[]
+        foreach (EntityRules rules in new EntityRules[]
         {
             new CategoryRules(), new AttributeDefRules(), new UomRules(), new TagRules(), new ItemRules(), new InstanceRules(),
             new LocationRules(), new ProjectRules(), new ProjectLineRules(), new PurchaseLineRules(), new AttachmentRules(),
-            new SavedViewRules(), new ReadOnlyRules(Wsi.Domain.EntityTypes.Dimension), new ReadOnlyRules(Wsi.Domain.EntityTypes.MeasureUnit),
-            new ReadOnlyRules(Wsi.Domain.EntityTypes.StockEntry), new ReadOnlyRules(Wsi.Domain.EntityTypes.StockOperation),
+            new SavedViewRules(), new ReadOnlyRules(Domain.EntityTypes.Dimension), new ReadOnlyRules(Domain.EntityTypes.MeasureUnit),
+            new ReadOnlyRules(Domain.EntityTypes.StockEntry), new ReadOnlyRules(Domain.EntityTypes.StockOperation),
         })
             s.AddSingleton(rules);
         s.AddSingleton<RulesRegistry>();
@@ -89,7 +89,7 @@ public sealed class StartupService(MigrationRunner migrations, InstanceBootstrap
 {
     public async Task StartAsync(CancellationToken ct)
     {
-        var applied = await migrations.RunAsync(ct);
+        IReadOnlyList<string> applied = await migrations.RunAsync(ct);
         await bootstrap.RunAsync(ct);
         await seed.RunAsync(ct);
         await tokens.DeleteOutdatedAsync(auth.Fingerprint, ct);

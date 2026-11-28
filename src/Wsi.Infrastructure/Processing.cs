@@ -23,33 +23,33 @@ public sealed class AttachmentProcessingHandler(IStore store, FileStorage files,
 
     public async Task<JsonObject?> RunAsync(JobContext job, CancellationToken ct)
     {
-        var id = job.Payload.GuidOf("attachmentId")!.Value;
-        var att = await store.ReadAsync(tx => tx.GetAsync(EntityTypes.Attachment, id), ct);
+        Guid id = job.Payload.GuidOf("attachmentId")!.Value;
+        Entity? att = await store.ReadAsync(tx => tx.GetAsync(EntityTypes.Attachment, id), ct);
         if (att is null || !att.Live) return new JsonObject { ["skipped"] = true };
-        var sha = att.Data.Str("sha256")!;
+        string sha = att.Data.Str("sha256")!;
         (int w, int h)? dims = null;
         try
         {
-            await using var stream = files.OpenBlob(sha) ?? throw new FileNotFoundException("Blob is missing", sha);
-            var options = new DecoderOptions { MaxFrames = 1 };
-            using var image = await Image.LoadAsync<Rgba32>(options, stream, ct);
+            await using Stream stream = files.OpenBlob(sha) ?? throw new FileNotFoundException("Blob is missing", sha);
+            DecoderOptions options = new() { MaxFrames = 1 };
+            using Image<Rgba32> image = await Image.LoadAsync<Rgba32>(options, stream, ct);
             image.Mutate(x => x.AutoOrient());
             dims = (image.Width, image.Height);
-            var alpha = HasTransparency(image);
-            foreach (var size in Sizes)
+            bool alpha = HasTransparency(image);
+            foreach (int size in Sizes)
             {
-                var scale = Math.Min(1.0, (double)size / Math.Max(image.Width, image.Height));
-                var tw = Math.Max(1, (int)Math.Round(image.Width * scale));
-                var th = Math.Max(1, (int)Math.Round(image.Height * scale));
-                using var thumb = scale < 1.0 ? image.Clone(x => x.Resize(tw, th, KnownResamplers.Lanczos3)) : image.Clone();
-                var ext = alpha ? "png" : "jpg";
-                var tmp = Path.Combine(files.TempDir, Guid.NewGuid().ToString("N") + ".thumb");
-                await using (var o = File.Create(tmp))
+                double scale = Math.Min(1.0, (double)size / Math.Max(image.Width, image.Height));
+                int tw = Math.Max(1, (int)Math.Round(image.Width * scale));
+                int th = Math.Max(1, (int)Math.Round(image.Height * scale));
+                using Image<Rgba32> thumb = scale < 1.0 ? image.Clone(x => x.Resize(tw, th, KnownResamplers.Lanczos3)) : image.Clone();
+                string ext = alpha ? "png" : "jpg";
+                string tmp = Path.Combine(files.TempDir, Guid.NewGuid().ToString("N") + ".thumb");
+                await using (FileStream o = File.Create(tmp))
                 {
                     if (alpha) await thumb.SaveAsync(o, new PngEncoder(), ct);
                     else await thumb.SaveAsync(o, new JpegEncoder { Quality = 82 }, ct);
                 }
-                foreach (var old in new[] { "jpg", "png" }) File.Delete(files.NewThumbPath(id, size, old));
+                foreach (string old in new[] { "jpg", "png" }) File.Delete(files.NewThumbPath(id, size, old));
                 File.Move(tmp, files.NewThumbPath(id, size, ext), true);
             }
         }
@@ -61,9 +61,9 @@ public sealed class AttachmentProcessingHandler(IStore store, FileStorage files,
 
         await store.WriteAsync(async tx =>
         {
-            var e = await tx.GetAsync(EntityTypes.Attachment, id);
+            Entity? e = await tx.GetAsync(EntityTypes.Attachment, id);
             if (e is null || !e.Live) return 0;
-            var ctx = new OpContext { Tx = tx, Actor = ActorContext.System("thumbnailer"), OccurredAt = tx.Now, Writer = writer, Rules = rules };
+            OpContext ctx = new() { Tx = tx, Actor = ActorContext.System("thumbnailer"), OccurredAt = tx.Now, Writer = writer, Rules = rules };
             await writer.ModifyAsync(ctx, e, d =>
             {
                 d["width"] = dims!.Value.w;
@@ -77,11 +77,11 @@ public sealed class AttachmentProcessingHandler(IStore store, FileStorage files,
 
     private static bool HasTransparency(Image<Rgba32> image)
     {
-        var found = false;
+        bool found = false;
         image.ProcessPixelRows(acc =>
         {
-            for (var y = 0; y < acc.Height && !found; y++)
-                foreach (var px in acc.GetRowSpan(y))
+            for (int y = 0; y < acc.Height && !found; y++)
+                foreach (Rgba32 px in acc.GetRowSpan(y))
                     if (px.A < 255) { found = true; break; }
         });
         return found;
@@ -95,22 +95,22 @@ public sealed class BackupHandler(NpgsqlDataSource ds, string connectionString, 
 
     public async Task<JsonObject?> RunAsync(JobContext job, CancellationToken ct)
     {
-        var kind = job.Payload.Str("kind") ?? "manual";
+        string kind = job.Payload.Str("kind") ?? "manual";
         Directory.CreateDirectory(options.BackupsDir);
-        var now = DateTime.UtcNow;
-        var name = $"wsi-{now:yyyyMMdd-HHmmss}.dump";
-        var path = Path.Combine(options.BackupsDir, name);
-        var tmp = path + ".part";
-        var csb = new NpgsqlConnectionStringBuilder(connectionString);
-        var psi = new ProcessStartInfo(Environment.GetEnvironmentVariable("PG_DUMP_PATH") ?? "pg_dump")
+        DateTime now = DateTime.UtcNow;
+        string name = $"wsi-{now:yyyyMMdd-HHmmss}.dump";
+        string path = Path.Combine(options.BackupsDir, name);
+        string tmp = path + ".part";
+        NpgsqlConnectionStringBuilder csb = new(connectionString);
+        ProcessStartInfo psi = new(Environment.GetEnvironmentVariable("PG_DUMP_PATH") ?? "pg_dump")
         {
             RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false,
         };
-        foreach (var a in new[] { "--format=custom", "--no-owner", "-h", csb.Host ?? "localhost", "-p", csb.Port.ToString(), "-U", csb.Username ?? "postgres", "-d", csb.Database ?? "postgres", "-f", tmp })
+        foreach (string a in new[] { "--format=custom", "--no-owner", "-h", csb.Host ?? "localhost", "-p", csb.Port.ToString(), "-U", csb.Username ?? "postgres", "-d", csb.Database ?? "postgres", "-f", tmp })
             psi.ArgumentList.Add(a);
         psi.Environment["PGPASSWORD"] = csb.Password ?? "";
-        using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Could not start pg_dump");
-        var stderr = proc.StandardError.ReadToEndAsync(ct);
+        using Process proc = Process.Start(psi) ?? throw new InvalidOperationException("Could not start pg_dump");
+        Task<string> stderr = proc.StandardError.ReadToEndAsync(ct);
         await proc.WaitForExitAsync(ct);
         if (proc.ExitCode != 0)
         {
@@ -118,9 +118,9 @@ public sealed class BackupHandler(NpgsqlDataSource ds, string connectionString, 
             throw new InvalidOperationException($"pg_dump failed with exit code {proc.ExitCode}: {(await stderr).Trim()}");
         }
         File.Move(tmp, path, true);
-        var size = new FileInfo(path).Length;
-        var id = Guid.NewGuid();
-        await using (var c = ds.CreateCommand("INSERT INTO backups (id, file_name, created_at, size_bytes, kind) VALUES ($1,$2,$3,$4,$5)"))
+        long size = new FileInfo(path).Length;
+        Guid id = Guid.NewGuid();
+        await using (NpgsqlCommand c = ds.CreateCommand("INSERT INTO backups (id, file_name, created_at, size_bytes, kind) VALUES ($1,$2,$3,$4,$5)"))
         {
             c.Parameters.Add(new NpgsqlParameter { Value = id });
             c.Parameters.Add(new NpgsqlParameter { Value = name });
@@ -137,18 +137,18 @@ public sealed class BackupHandler(NpgsqlDataSource ds, string connectionString, 
     /// <summary>Keeps the newest <see cref="WsiOptions.BackupKeep"/> scheduled backups; manual ones are never removed automatically.</summary>
     private async Task ApplyRetentionAsync(CancellationToken ct)
     {
-        var old = new List<(Guid Id, string File)>();
-        await using (var c = ds.CreateCommand("SELECT id, file_name FROM backups WHERE kind = 'scheduled' ORDER BY created_at DESC OFFSET $1"))
+        List<(Guid Id, string File)> old = new();
+        await using (NpgsqlCommand c = ds.CreateCommand("SELECT id, file_name FROM backups WHERE kind = 'scheduled' ORDER BY created_at DESC OFFSET $1"))
         {
             c.Parameters.Add(new NpgsqlParameter { Value = options.BackupKeep });
-            await using var r = await c.ExecuteReaderAsync(ct);
+            await using NpgsqlDataReader r = await c.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct)) old.Add((r.GetGuid(0), r.GetString(1)));
         }
-        foreach (var (id, file) in old)
+        foreach ((Guid id, string file) in old)
         {
-            var p = Path.Combine(options.BackupsDir, file);
+            string p = Path.Combine(options.BackupsDir, file);
             if (File.Exists(p)) File.Delete(p);
-            await using var d = ds.CreateCommand("DELETE FROM backups WHERE id = $1");
+            await using NpgsqlCommand d = ds.CreateCommand("DELETE FROM backups WHERE id = $1");
             d.Parameters.Add(new NpgsqlParameter { Value = id });
             await d.ExecuteNonQueryAsync(ct);
         }
@@ -159,9 +159,9 @@ public sealed class PgBackupCatalog(NpgsqlDataSource ds)
 {
     public async Task<JsonArray> ListAsync(CancellationToken ct)
     {
-        var arr = new JsonArray();
-        await using var c = ds.CreateCommand("SELECT id, created_at, size_bytes, kind FROM backups ORDER BY created_at DESC");
-        await using var r = await c.ExecuteReaderAsync(ct);
+        JsonArray arr = new();
+        await using NpgsqlCommand c = ds.CreateCommand("SELECT id, created_at, size_bytes, kind FROM backups ORDER BY created_at DESC");
+        await using NpgsqlDataReader r = await c.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
             arr.Add(new JsonObject
             {
@@ -188,14 +188,14 @@ public sealed class MaintenanceService(NpgsqlDataSource ds, IJobQueue jobs, Tras
             log.LogWarning("Time zone {Tz} was not found; using UTC for the backup schedule", options.TimeZone);
             tz = TimeZoneInfo.Utc;
         }
-        var lastMinute = DateTime.MinValue;
-        var lastHousekeeping = DateTime.MinValue;
+        DateTime lastMinute = DateTime.MinValue;
+        DateTime lastHousekeeping = DateTime.MinValue;
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz);
-                var minute = new DateTime(local.Year, local.Month, local.Day, local.Hour, local.Minute, 0);
+                DateTime local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz);
+                DateTime minute = new(local.Year, local.Month, local.Day, local.Hour, local.Minute, 0);
                 if (cron is not null && minute != lastMinute && cron.Matches(minute))
                 {
                     lastMinute = minute;
@@ -214,16 +214,16 @@ public sealed class MaintenanceService(NpgsqlDataSource ds, IJobQueue jobs, Tras
 
     private async Task HousekeepingAsync(CancellationToken ct)
     {
-        var purged = await trash.CleanupAsync(ct);
+        int purged = await trash.CleanupAsync(ct);
         if (purged > 0) log.LogInformation("Trash clean-up purged {Count} entries", purged);
-        foreach (var sql in new[]
+        foreach (string sql in new[]
         {
             "DELETE FROM mutations WHERE created_at < now() - interval '200 days'",
             "DELETE FROM outbox WHERE dispatched_at IS NOT NULL AND dispatched_at < now() - interval '7 days'",
             "DELETE FROM jobs WHERE status IN ('succeeded','failed') AND updated_at < now() - interval '7 days'",
         })
         {
-            await using var c = ds.CreateCommand(sql);
+            await using NpgsqlCommand c = ds.CreateCommand(sql);
             await c.ExecuteNonQueryAsync(ct);
         }
         imports.DeleteOlderThan(TimeSpan.FromDays(7));

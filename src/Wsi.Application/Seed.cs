@@ -123,18 +123,18 @@ public sealed class SeedService(IStore store, EntityWriter writer, RulesRegistry
         await store.WriteAsync(async tx =>
         {
             if (await tx.GetMetaAsync("seeded") is not null) return 0;
-            var c = new OpContext { Tx = tx, Actor = ActorContext.System("seed"), OccurredAt = tx.Now, Writer = writer, Rules = rules };
-            var dimIds = new Dictionary<string, Guid>();
-            var unitIds = new Dictionary<string, Guid>();
-            foreach (var d in Dims)
+            OpContext c = new() { Tx = tx, Actor = ActorContext.System("seed"), OccurredAt = tx.Now, Writer = writer, Rules = rules };
+            Dictionary<string, Guid> dimIds = new();
+            Dictionary<string, Guid> unitIds = new();
+            foreach (Dim d in Dims)
             {
-                var dimId = Ids.New();
+                Guid dimId = Ids.New();
                 dimIds[d.Key] = dimId;
-                var baseUnit = Ids.New();
-                var ids = d.Units.Select(u => u.Base ? baseUnit : Ids.New()).ToArray();
+                Guid baseUnit = Ids.New();
+                Guid[] ids = d.Units.Select(u => u.Base ? baseUnit : Ids.New()).ToArray();
                 await writer.CreateAsync(c, EntityTypes.Dimension, dimId,
                     new JsonObject { ["name"] = d.Name, ["baseUnitId"] = Fmt.G(baseUnit) });
-                for (var i = 0; i < d.Units.Length; i++)
+                for (int i = 0; i < d.Units.Length; i++)
                 {
                     unitIds[$"{d.Key}:{d.Units[i].Symbol}"] = ids[i];
                     await writer.CreateAsync(c, EntityTypes.MeasureUnit, ids[i], new JsonObject
@@ -143,14 +143,14 @@ public sealed class SeedService(IStore store, EntityWriter writer, RulesRegistry
                     });
                 }
             }
-            var uomIds = new Dictionary<string, Guid>();
-            foreach (var (symbol, name, fraction) in Uoms)
+            Dictionary<string, Guid> uomIds = new();
+            foreach ((string symbol, string name, bool fraction) in Uoms)
             {
-                var id = Ids.New();
+                Guid id = Ids.New();
                 uomIds[symbol] = id;
                 await writer.CreateAsync(c, EntityTypes.Uom, id, new JsonObject { ["symbol"] = symbol, ["name"] = name, ["allowFraction"] = fraction });
             }
-            foreach (var cat in Tree) await CreateCategoryAsync(c, cat, null, dimIds, unitIds, uomIds);
+            foreach (Cat cat in Tree) await CreateCategoryAsync(c, cat, null, dimIds, unitIds, uomIds);
             await tx.SetMetaAsync("seeded", Fmt.Ts(tx.Now));
             return 0;
         }, ct);
@@ -159,18 +159,18 @@ public sealed class SeedService(IStore store, EntityWriter writer, RulesRegistry
     private async Task CreateCategoryAsync(OpContext c, Cat cat, Guid? parent, Dictionary<string, Guid> dims,
         Dictionary<string, Guid> units, Dictionary<string, Guid> uoms)
     {
-        var id = Ids.New();
+        Guid id = Ids.New();
         await writer.CreateAsync(c, EntityTypes.Category, id, new JsonObject
         {
             ["name"] = cat.Name, ["parentId"] = JsonX.FromGuid(parent), ["aliases"] = JsonX.ArrayOf(cat.Aliases),
             ["defaultTrackingMode"] = cat.Mode, ["defaultUomId"] = cat.Uom is null ? null : Fmt.G(uoms[cat.Uom]),
         });
-        var order = 10;
-        foreach (var a in cat.Attrs ?? [])
+        int order = 10;
+        foreach (Attr a in cat.Attrs ?? [])
         {
-            var opts = new JsonArray();
-            var o = 10;
-            foreach (var label in a.Options ?? [])
+            JsonArray opts = new();
+            int o = 10;
+            foreach (string label in a.Options ?? [])
             {
                 opts.Add(new JsonObject { ["id"] = Fmt.G(Ids.New()), ["label"] = label, ["sortOrder"] = o });
                 o += 10;
@@ -184,6 +184,6 @@ public sealed class SeedService(IStore store, EntityWriter writer, RulesRegistry
             });
             order += 10;
         }
-        foreach (var kid in cat.Kids ?? []) await CreateCategoryAsync(c, kid, id, dims, units, uoms);
+        foreach (Cat kid in cat.Kids ?? []) await CreateCategoryAsync(c, kid, id, dims, units, uoms);
     }
 }

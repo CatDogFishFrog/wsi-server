@@ -34,8 +34,8 @@ public sealed class ItemQuery
 
     public static (ItemQuery Query, Dictionary<string, string> Errors) Parse(JsonObject? o)
     {
-        var q = new ItemQuery();
-        var err = new Dictionary<string, string>();
+        ItemQuery q = new();
+        Dictionary<string, string> err = new();
         if (o is null) { q.Sort.Add(new SortKey("relevance", true, null)); return (q, err); }
 
         q.Text = NullIfBlank(o.Str("text"));
@@ -47,19 +47,19 @@ public sealed class ItemQuery
         q.IncludeSubcategories = o["includeSubcategories"].IsNull() || o.Bool("includeSubcategories", true);
         q.IncludeSublocations = o["includeSublocations"].IsNull() || o.Bool("includeSublocations", true);
 
-        var tm = o.Str("tagMode");
+        string? tm = o.Str("tagMode");
         if (tm != null) { if (tm is "all" or "any") q.TagMode = tm; else err["tagMode"] = "invalid_value"; }
 
-        foreach (var c in o.Strings("conditions"))
+        foreach (string c in o.Strings("conditions"))
         {
             if (Enums.Conditions.Contains(c)) q.Conditions.Add(c);
             else err["conditions"] = "invalid_value";
         }
 
-        var tr = o.Str("trackingMode");
+        string? tr = o.Str("trackingMode");
         if (tr != null) { if (Enums.TrackingModes.Contains(tr)) q.TrackingMode = tr; else err["trackingMode"] = "invalid_value"; }
 
-        var st = o.Str("stock");
+        string? st = o.Str("stock");
         if (st != null) { if (StockModes.Contains(st)) q.Stock = st; else err["stock"] = "invalid_value"; }
 
         q.HasPhoto = TriBool(o, "hasPhoto", err);
@@ -69,22 +69,22 @@ public sealed class ItemQuery
         q.HasCategory = TriBool(o, "hasCategory", err);
 
         if (o["attributes"] is JsonArray attrs)
-            foreach (var n in attrs)
+            foreach (JsonNode? n in attrs)
             {
                 if (n is not JsonObject a) { err["attributes"] = "must_be_array_of_objects"; continue; }
-                var cond = ParseAttr(a, err);
+                AttrCondition? cond = ParseAttr(a, err);
                 if (cond != null) q.Attributes.Add(cond);
             }
         else if (!o["attributes"].IsNull()) err["attributes"] = "must_be_array";
 
         if (o["sort"] is JsonArray sort)
-            foreach (var n in sort)
+            foreach (JsonNode? n in sort)
             {
                 if (n is not JsonObject s) { err["sort"] = "must_be_array_of_objects"; continue; }
-                var field = s.Str("field");
-                var dir = s.Str("dir") ?? "asc";
+                string? field = s.Str("field");
+                string dir = s.Str("dir") ?? "asc";
                 if (field is null || !SortFields.Contains(field) || dir is not ("asc" or "desc")) { err["sort"] = "invalid_sort_key"; continue; }
-                var defId = s.GuidOf("attributeDefId");
+                Guid? defId = s.GuidOf("attributeDefId");
                 if (field == "attribute" && defId is null) { err["sort"] = "attributeDefId_required"; continue; }
                 q.Sort.Add(new SortKey(field, dir == "desc", defId));
             }
@@ -98,7 +98,7 @@ public sealed class ItemQuery
     private static bool? TriBool(JsonObject o, string key, Dictionary<string, string> err)
     {
         if (o[key].IsNull()) return null;
-        if (o[key] is JsonValue v && v.TryGetValue<bool>(out var b)) return b;
+        if (o[key] is JsonValue v && v.TryGetValue<bool>(out bool b)) return b;
         err[key] = "must_be_boolean";
         return null;
     }
@@ -107,36 +107,36 @@ public sealed class ItemQuery
     {
         if (o[key].IsNull()) return;
         if (o[key] is not JsonArray a) { err[key] = "must_be_array"; return; }
-        foreach (var n in a)
-            if (n is JsonValue v && v.TryGetValue<string>(out var s) && Guid.TryParse(s, out var g)) into.Add(g);
+        foreach (JsonNode? n in a)
+            if (n is JsonValue v && v.TryGetValue<string>(out string? s) && Guid.TryParse(s, out Guid g)) into.Add(g);
             else err[key] = "invalid_uuid";
     }
 
     private static AttrCondition? ParseAttr(JsonObject a, Dictionary<string, string> err)
     {
-        var def = a.GuidOf("attributeDefId");
-        var op = a.Str("op");
+        Guid? def = a.GuidOf("attributeDefId");
+        string? op = a.Str("op");
         if (def is null || op is null) { err["attributes"] = "attributeDefId_and_op_required"; return null; }
-        var unit = a.GuidOf("unitId");
+        Guid? unit = a.GuidOf("unitId");
         switch (op)
         {
             case "range":
             {
                 decimal? min = null, max = null;
                 if (a["min"] is not null && !a["min"].IsNull())
-                { if (Dec.TryParse(a.Str("min"), out var d, 18)) min = d; else { err["attributes"] = "invalid_min"; return null; } }
+                { if (Dec.TryParse(a.Str("min"), out decimal d, 18)) min = d; else { err["attributes"] = "invalid_min"; return null; } }
                 if (a["max"] is not null && !a["max"].IsNull())
-                { if (Dec.TryParse(a.Str("max"), out var d, 18)) max = d; else { err["attributes"] = "invalid_max"; return null; } }
+                { if (Dec.TryParse(a.Str("max"), out decimal d, 18)) max = d; else { err["attributes"] = "invalid_max"; return null; } }
                 if (min is null && max is null) { err["attributes"] = "min_or_max_required"; return null; }
                 return new AttrCondition(def.Value, op, min, max, unit, null, [], null);
             }
             case "eq":
             {
-                var raw = a["value"];
+                JsonNode? raw = a["value"];
                 string? value = raw switch
                 {
-                    JsonValue v when v.TryGetValue<string>(out var s) => s,
-                    JsonValue v when v.TryGetValue<bool>(out var b) => b ? "true" : "false",
+                    JsonValue v when v.TryGetValue<string>(out string? s) => s,
+                    JsonValue v when v.TryGetValue<bool>(out bool b) => b ? "true" : "false",
                     _ => null,
                 };
                 if (value is null) { err["attributes"] = "value_required"; return null; }
@@ -144,13 +144,13 @@ public sealed class ItemQuery
             }
             case "in":
             {
-                var ids = a.Guids("optionIds");
+                List<Guid> ids = a.Guids("optionIds");
                 if (ids.Count == 0) { err["attributes"] = "optionIds_required"; return null; }
                 return new AttrCondition(def.Value, op, null, null, null, null, ids, null);
             }
             case "contains":
             {
-                var t = a.Str("text");
+                string? t = a.Str("text");
                 if (string.IsNullOrEmpty(t)) { err["attributes"] = "text_required"; return null; }
                 return new AttrCondition(def.Value, op, null, null, null, null, [], t);
             }

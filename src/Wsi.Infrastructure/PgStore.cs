@@ -24,10 +24,10 @@ public sealed class PgStore(NpgsqlDataSource dataSource, IServiceProvider servic
     {
         T result;
         PgWriteTx wtx;
-        await using (var conn = await dataSource.OpenConnectionAsync(ct))
+        await using (NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct))
         {
-            await using var tx = await conn.BeginTransactionAsync(ct);
-            await using (var lockCmd = new NpgsqlCommand("SELECT pg_advisory_xact_lock($1)", conn, tx))
+            await using NpgsqlTransaction tx = await conn.BeginTransactionAsync(ct);
+            await using (NpgsqlCommand lockCmd = new("SELECT pg_advisory_xact_lock($1)", conn, tx))
             {
                 lockCmd.Parameters.Add(new NpgsqlParameter { Value = WriteLockKey });
                 await lockCmd.ExecuteNonQueryAsync(ct);
@@ -38,16 +38,16 @@ public sealed class PgStore(NpgsqlDataSource dataSource, IServiceProvider servic
             await tx.CommitAsync(ct);
         }
         if (wtx.Changed.Count > 0 || wtx.HasEvents)
-            foreach (var h in services.GetServices<IPostCommitHook>()) await h.AfterCommitAsync(ct);
+            foreach (IPostCommitHook h in services.GetServices<IPostCommitHook>()) await h.AfterCommitAsync(ct);
         return result;
     }
 
     public async Task<T> ReadAsync<T>(Func<IReadTx, Task<T>> work, CancellationToken ct = default)
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
-        await using var tx = await conn.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        await using (var ro = new NpgsqlCommand("SET TRANSACTION READ ONLY", conn, tx)) await ro.ExecuteNonQueryAsync(ct);
-        var r = await work(new PgReadTx(conn, tx, ct));
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlTransaction tx = await conn.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        await using (NpgsqlCommand ro = new("SET TRANSACTION READ ONLY", conn, tx)) await ro.ExecuteNonQueryAsync(ct);
+        T r = await work(new PgReadTx(conn, tx, ct));
         await tx.CommitAsync(ct);
         return r;
     }
@@ -65,8 +65,8 @@ public class PgReadTx(NpgsqlConnection conn, NpgsqlTransaction tx, CancellationT
 
     protected NpgsqlCommand Cmd(string sql, params object?[] args)
     {
-        var c = new NpgsqlCommand(sql, conn, tx);
-        foreach (var a in args)
+        NpgsqlCommand c = new(sql, conn, tx);
+        foreach (object? a in args)
             c.Parameters.Add(a switch
             {
                 JsonNode n => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = n.ToJsonString() },
@@ -89,8 +89,8 @@ public class PgReadTx(NpgsqlConnection conn, NpgsqlTransaction tx, CancellationT
     {
         await using (cmd)
         {
-            var list = new List<Entity>();
-            await using var r = await cmd.ExecuteReaderAsync(ct);
+            List<Entity> list = new();
+            await using NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct)) list.Add(Map(r));
             return list;
         }
@@ -107,8 +107,8 @@ public class PgReadTx(NpgsqlConnection conn, NpgsqlTransaction tx, CancellationT
 
     public async Task<IReadOnlyList<Entity>> ListAsync(string type, EntityFilter? filter = null, bool includeDeleted = false)
     {
-        var sql = $"SELECT {Cols} FROM entities WHERE entity_type = $1 AND NOT purged" + (includeDeleted ? "" : " AND NOT deleted");
-        var args = new List<object?> { type };
+        string sql = $"SELECT {Cols} FROM entities WHERE entity_type = $1 AND NOT purged" + (includeDeleted ? "" : " AND NOT deleted");
+        List<object?> args = new() { type };
         if (filter is not null)
         {
             if (!Field.IsMatch(filter.Field)) throw new ArgumentException("Invalid filter field", nameof(filter));
@@ -129,7 +129,7 @@ public class PgReadTx(NpgsqlConnection conn, NpgsqlTransaction tx, CancellationT
 
     public async Task<long> LatestRevAsync()
     {
-        await using var c = Cmd("SELECT COALESCE(MAX(rev), 0) FROM entities");
+        await using NpgsqlCommand c = Cmd("SELECT COALESCE(MAX(rev), 0) FROM entities");
         return (long)(await c.ExecuteScalarAsync(ct))!;
     }
 
@@ -148,8 +148,8 @@ public class PgReadTx(NpgsqlConnection conn, NpgsqlTransaction tx, CancellationT
     {
         await using (cmd)
         {
-            var list = new List<HistoryEntry>();
-            await using var r = await cmd.ExecuteReaderAsync(ct);
+            List<HistoryEntry> list = new();
+            await using NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
                 list.Add(new HistoryEntry
                 {
@@ -167,14 +167,14 @@ public class PgReadTx(NpgsqlConnection conn, NpgsqlTransaction tx, CancellationT
 
     public async Task<StoredMutation?> GetMutationAsync(Guid id)
     {
-        await using var c = Cmd("SELECT result::text FROM mutations WHERE id = $1", id);
-        var s = (string?)await c.ExecuteScalarAsync(ct);
+        await using NpgsqlCommand c = Cmd("SELECT result::text FROM mutations WHERE id = $1", id);
+        string? s = (string?)await c.ExecuteScalarAsync(ct);
         return s is null ? null : new StoredMutation(id, (JsonObject)JsonNode.Parse(s)!);
     }
 
     public async Task<string?> GetMetaAsync(string key)
     {
-        await using var c = Cmd("SELECT value FROM meta WHERE key = $1", key);
+        await using NpgsqlCommand c = Cmd("SELECT value FROM meta WHERE key = $1", key);
         return (string?)await c.ExecuteScalarAsync(ct);
     }
 
@@ -183,8 +183,8 @@ public class PgReadTx(NpgsqlConnection conn, NpgsqlTransaction tx, CancellationT
 
     public async Task<IReadOnlyList<Entity>> TrashPageAsync(string? type, int take, TrashCursor? after)
     {
-        var sql = $"SELECT {Cols} FROM entities WHERE deleted AND trash_root AND NOT purged";
-        var args = new List<object?>();
+        string sql = $"SELECT {Cols} FROM entities WHERE deleted AND trash_root AND NOT purged";
+        List<object?> args = new();
         if (type is not null) { args.Add(type); sql += $" AND entity_type = ${args.Count}"; }
         if (after is not null)
         {
@@ -206,7 +206,7 @@ public sealed class PgWriteTx : PgReadTx, ITx
 
     public PgWriteTx(NpgsqlConnection conn, NpgsqlTransaction tx, CancellationToken ct) : base(conn, tx, ct)
     {
-        var n = DateTime.UtcNow;
+        DateTime n = DateTime.UtcNow;
         Now = new DateTime(n.Ticks - n.Ticks % TimeSpan.TicksPerMillisecond, DateTimeKind.Utc);
     }
 
@@ -216,23 +216,23 @@ public sealed class PgWriteTx : PgReadTx, ITx
 
     public async Task<long> NextRevAsync()
     {
-        await using var c = Cmd("SELECT nextval('rev_seq')");
+        await using NpgsqlCommand c = Cmd("SELECT nextval('rev_seq')");
         return (long)(await c.ExecuteScalarAsync(Ct))!;
     }
 
     public async Task SaveAsync(Entity e, bool isNew)
     {
-        var sql = isNew
+        string sql = isNew
             ? "INSERT INTO entities (entity_type, id, rev, deleted, purged, trash_root, cascade_group, deleted_at, deleted_device, created_at, updated_at, short_code, data) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)"
             : "UPDATE entities SET rev=$3, deleted=$4, purged=$5, trash_root=$6, cascade_group=$7, deleted_at=$8, deleted_device=$9, created_at=$10, updated_at=$11, short_code=$12, data=$13 WHERE entity_type=$1 AND id=$2";
-        await using var c = Cmd(sql, e.Type, e.Id, e.Rev, e.Deleted, e.Purged, e.TrashRoot, e.CascadeGroup, e.DeletedAt, e.DeletedDevice,
+        await using NpgsqlCommand c = Cmd(sql, e.Type, e.Id, e.Rev, e.Deleted, e.Purged, e.TrashRoot, e.CascadeGroup, e.DeletedAt, e.DeletedDevice,
             e.CreatedAt, e.UpdatedAt, e.ShortCode, e.Data);
         await c.ExecuteNonQueryAsync(Ct);
     }
 
     public async Task AddHistoryAsync(HistoryEntry h)
     {
-        await using var c = Cmd("INSERT INTO history (rev, entity_type, entity_id, at, occurred_at, client_id, device_name, origin, action, changes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+        await using NpgsqlCommand c = Cmd("INSERT INTO history (rev, entity_type, entity_id, at, occurred_at, client_id, device_name, origin, action, changes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
             h.Rev, h.EntityType, h.EntityId, h.At, h.OccurredAt, h.ClientId, h.DeviceName, h.Origin, h.Action, h.Changes);
         await c.ExecuteNonQueryAsync(Ct);
     }
@@ -241,13 +241,13 @@ public sealed class PgWriteTx : PgReadTx, ITx
 
     public async Task SaveMutationAsync(Guid id, JsonObject result)
     {
-        await using var c = Cmd("INSERT INTO mutations (id, result, created_at) VALUES ($1, $2, $3)", id, result, Now);
+        await using NpgsqlCommand c = Cmd("INSERT INTO mutations (id, result, created_at) VALUES ($1, $2, $3)", id, result, Now);
         await c.ExecuteNonQueryAsync(Ct);
     }
 
     public async Task SetMetaAsync(string key, string value)
     {
-        await using var c = Cmd("INSERT INTO meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", key, value);
+        await using NpgsqlCommand c = Cmd("INSERT INTO meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", key, value);
         await c.ExecuteNonQueryAsync(Ct);
     }
 
@@ -256,15 +256,15 @@ public sealed class PgWriteTx : PgReadTx, ITx
     {
         if (Changed.Count > 0)
         {
-            var distinct = Changed.GroupBy(x => (x.Type, x.Id)).Select(g => g.Last()).ToList();
-            var arr = new JsonArray();
-            foreach (var c in distinct)
+            List<ChangedRef> distinct = Changed.GroupBy(x => (x.Type, x.Id)).Select(g => g.Last()).ToList();
+            JsonArray arr = new();
+            foreach (ChangedRef c in distinct)
                 arr.Add(new JsonObject { ["t"] = c.Type, ["id"] = Fmt.G(c.Id), ["rev"] = c.Rev, ["deleted"] = c.Deleted });
             _events.Insert(0, ("RevCommitted", new JsonObject { ["latestRev"] = Changed.Max(x => x.Rev), ["changed"] = arr }));
         }
-        foreach (var (type, payload) in _events)
+        foreach ((string type, JsonObject payload) in _events)
         {
-            await using var c = Cmd("INSERT INTO outbox (type, payload) VALUES ($1, $2)", type, payload);
+            await using NpgsqlCommand c = Cmd("INSERT INTO outbox (type, payload) VALUES ($1, $2)", type, payload);
             await c.ExecuteNonQueryAsync(Ct);
         }
     }

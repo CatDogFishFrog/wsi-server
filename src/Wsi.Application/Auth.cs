@@ -44,18 +44,18 @@ public sealed class SharedPasswordAuthenticator : IAuthenticator
 
     public async Task<string> LoginAsync(string? password, string clientIp, string? clientId, string? deviceName, CancellationToken ct)
     {
-        var retry = RetryAfterSeconds(clientIp);
+        int retry = RetryAfterSeconds(clientIp);
         if (retry > 0)
             throw new DomainException(ErrorCodes.RateLimited, "Too many failed login attempts",
                 new JsonObject { ["retryAfterSeconds"] = retry });
-        var provided = SHA256.HashData(Encoding.UTF8.GetBytes(password ?? ""));
+        byte[] provided = SHA256.HashData(Encoding.UTF8.GetBytes(password ?? ""));
         if (!CryptographicOperations.FixedTimeEquals(provided, _passwordHash))
         {
             RegisterFailure(clientIp);
             throw new DomainException(ErrorCodes.Unauthorized, "Invalid password");
         }
         _failures.TryRemove(clientIp, out _);
-        var token = Base64Url(RandomNumberGenerator.GetBytes(32));
+        string token = Base64Url(RandomNumberGenerator.GetBytes(32));
         await _tokens.SaveAsync(Hash(token), _fingerprint, clientId, deviceName, ct);
         return token;
     }
@@ -68,10 +68,10 @@ public sealed class SharedPasswordAuthenticator : IAuthenticator
 
     private int RetryAfterSeconds(string ip)
     {
-        if (!_failures.TryGetValue(ip, out var q)) return 0;
+        if (!_failures.TryGetValue(ip, out Queue<DateTime>? q)) return 0;
         lock (q)
         {
-            var now = _clock.UtcNow;
+            DateTime now = _clock.UtcNow;
             while (q.Count > 0 && now - q.Peek() > Window) q.Dequeue();
             if (q.Count < MaxFailures) return 0;
             return Math.Max(1, (int)Math.Ceiling((Window - (now - q.Peek())).TotalSeconds));
@@ -80,7 +80,7 @@ public sealed class SharedPasswordAuthenticator : IAuthenticator
 
     private void RegisterFailure(string ip)
     {
-        var q = _failures.GetOrAdd(ip, _ => new Queue<DateTime>());
+        Queue<DateTime> q = _failures.GetOrAdd(ip, _ => new Queue<DateTime>());
         lock (q) q.Enqueue(_clock.UtcNow);
     }
 }
