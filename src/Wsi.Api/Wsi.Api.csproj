@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>Wsi.Api</AssemblyName>
+    <RootNamespace>Wsi.Api</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Wsi.Infrastructure\Wsi.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

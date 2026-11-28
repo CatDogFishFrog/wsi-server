@@ -1,0 +1,13 @@
+# PostgreSQL for the integration tests (they create and drop their own throw-away databases).
+#   docker compose -f tests/compose.tests.yaml up -d
+#   WSI_TEST_PG="Host=localhost;Port=55432;Username=postgres;Password=postgres" dotnet test
+services:
+  postgres:
+    image: postgres:17.6
+    environment:
+      POSTGRES_PASSWORD: postgres
+    command: ["postgres", "-c", "fsync=off", "-c", "max_connections=300"]
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data

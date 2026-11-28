@@ -1,0 +1,56 @@
+# Workshop Inventory Server. Start with:  docker compose up -d --build
+name: wsi
+
+services:
+  db:
+    image: postgres:17.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-wsi}
+      POSTGRES_USER: ${POSTGRES_USER:-wsi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: ${TZ:-Europe/Kyiv}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+      # Read-only access to backups: used by the restore procedure (docs/RESTORE.md).
+      - ./data/backups:/backups:ro
+    # The database is intentionally not published to the host: only the api service can reach it.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  api:
+    build: .
+    image: wsi-server:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # Must own ./data/files and ./data/backups on the host (see README: APP_UID / APP_GID).
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
+      DB_HOST: db
+      DB_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-wsi}
+      POSTGRES_USER: ${POSTGRES_USER:-wsi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: ${TZ:-Europe/Kyiv}
+      DEFAULT_CURRENCY: ${DEFAULT_CURRENCY:-UAH}
+      TRASH_RETENTION_DAYS: ${TRASH_RETENTION_DAYS:-30}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-0}
+      BACKUP_CRON: ${BACKUP_CRON:-0 3 * * *}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      LOG_LEVEL: ${LOG_LEVEL:-Information}
+      # Optional HTTPS: mount a certificate directory below and set both paths in .env.
+      TLS_CERT_PATH: ${TLS_CERT_PATH:-}
+      TLS_KEY_PATH: ${TLS_KEY_PATH:-}
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    volumes:
+      - ./data/files:/data/files
+      - ./data/backups:/data/backups
+      # - ./data/tls:/data/tls:ro

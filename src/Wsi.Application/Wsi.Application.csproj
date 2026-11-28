@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Wsi.Domain\Wsi.Domain.csproj" />
+  </ItemGroup>
+</Project>
