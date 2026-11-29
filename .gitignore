@@ -5,3 +5,4 @@ data/
 *.user
 .vs/
 TestResults/
+.github/
