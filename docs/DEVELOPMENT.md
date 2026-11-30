@@ -1,6 +1,6 @@
 # Розробницьке середовище
 
-Версії SDK, runtime, пакетів і образів — лише в реєстрі `docs/KNOWLEDGE.md` (R-9). SDK закріплено в `global.json`, версії пакетів — у `Directory.Packages.props`, версія сервера — `<Version>` у `Directory.Build.props`.
+Версії SDK, runtime, пакетів і образів — лише в реєстрі `docs/KNOWLEDGE.md` (R-9). SDK закріплено в `global.json`, версії пакетів — у `Directory.Packages.props`. Версії проєктів незалежні й задаються в їхніх `.csproj`: Api 1.0.2, Application 1.0.2, Infrastructure 1.0.1, Domain 1.0.1, Tests 1.0.2.
 
 ## Windows 10
 

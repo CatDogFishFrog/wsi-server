@@ -13,14 +13,14 @@ namespace Wsi.Api;
 
 public static class WsiHost
 {
-    /// <summary>Server version: the single source is <c>&lt;Version&gt;</c> in Directory.Build.props (without the +commit suffix).</summary>
+    /// <summary>Server version: the single source is <c>&lt;Version&gt;</c> in the target assembly's .csproj (without the +commit suffix).</summary>
     public static readonly string ServerVersion = ReadServerVersion();
     public const string ContractVersion = "1.0.0";
 
     private static string ReadServerVersion()
     {
         string version = typeof(WsiHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? throw new InvalidOperationException("The assembly has no informational version; check <Version> in Directory.Build.props.");
+            ?? throw new InvalidOperationException("The assembly has no informational version; check <Version> in the target assembly's .csproj.");
         int plus = version.IndexOf('+');
         return plus < 0 ? version : version[..plus];
     }

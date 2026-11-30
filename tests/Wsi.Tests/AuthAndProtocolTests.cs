@@ -31,13 +31,13 @@ public class AuthAndProtocolTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal(BuildVersion(), meta["serverVersion"]!.GetValue<string>());
     }
 
-    /// <summary>Reads <c>&lt;Version&gt;</c> from Directory.Build.props, the single place where the version is set.</summary>
+    /// <summary>Reads the API assembly version from the project that produces Wsi.Api.</summary>
     private static string BuildVersion()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Directory.Build.props"))) dir = dir.Parent;
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Wsi.sln"))) dir = dir.Parent;
         Assert.NotNull(dir);
-        return XDocument.Load(Path.Combine(dir.FullName, "Directory.Build.props")).Descendants("Version").Single().Value;
+        return XDocument.Load(Path.Combine(dir.FullName, "src", "Wsi.Api", "Wsi.Api.csproj")).Descendants("Version").Single().Value;
     }
 
     [Fact]

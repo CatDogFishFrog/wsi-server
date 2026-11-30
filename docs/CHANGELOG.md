@@ -6,14 +6,16 @@
 
 ### Додано
 - `.gitattributes` (LF у репозиторії), `.editorconfig`, `global.json`, `Directory.Packages.props` (центральне керування версіями пакетів), `docs/CONTRACT-CHANGES.md`, `docs/archive/README.md`.
+- Підтверджено успішний restore/build/test етапу 1: build — 0 errors / 0 warnings; test — 150 passed / 2 skipped.
+- У реєстрі зафіксовано незалежні версії: Api 1.0.2, Application 1.0.2, Infrastructure 1.0.1, Domain 1.0.1, Tests 1.0.2.
 - Тест `Meta_server_version_equals_the_build_version`.
 
 ### Змінено
 - `TreatWarningsAsErrors=true` для всіх проєктів; тимчасово `NU1902;NU1903` не є помилками (ImageSharp, до етапу 7).
-- Версія сервера задається лише в `Directory.Build.props`; `/meta.serverVersion` читається зі збірки.
+- Прибрано спільну версію сервера з `Directory.Build.props`; версії проєктів задаються незалежно в їхніх `.csproj`.
 - Dockerfile копіює `global.json` і `Directory.Packages.props`.
 - Прибрано невикористану змінну в `WsiHost.HealthCheckAsync` і зайвий параметр `RuleHelpers.RequireRefAsync`.
-- Документація: `DECISIONS.md` і `PROJECT-AUDIT.md` видалено, старий контракт і ТЗ лишаються в `docs/archive/` як історія; `OPEN_QUESTIONS.md` скорочено до питань власника; `ACCEPTANCE.md` переведено на чек-лист ТЗ №2; `docs/DEVELOPMENT.md` — перша версія. `.idea/` вилучено з репозиторію.
+- Документація: `DECISIONS.md` і `PROJECT-AUDIT.md` видалено, стара документація Server API і ТЗ лишаються в `docs/archive/` як історія; `OPEN_QUESTIONS.md` скорочено до питань власника; `ACCEPTANCE.md` переведено на чек-лист ТЗ №2; `docs/DEVELOPMENT.md` — перша версія. `.idea/` вилучено з репозиторію.
 
 ## [1.0.1] — 2026-11-30
 
@@ -26,9 +28,9 @@
 ## [1.0.0] — 2026-11-28
 
 ### Додано
-- Сервер на .NET 10 + PostgreSQL; контракт API 1.0.0.
+- Сервер на .NET 10 + PostgreSQL; Server API 1.0.0.
 - Синхронізація: `GET /sync/changes`, `POST /sync/push`, SSE `GET /sync/stream`; ідемпотентні мутації, `dependsOn`, конфлікти.
-- Мутації: upsert, delete, restore, stock, purchase.receive; правила всіх сутностей з контракту.
+- Мутації: upsert, delete, restore, stock, purchase.receive; правила всіх сутностей Server API.
 - Облік залишків: stockEntry/stockOperation, проєктні рядки, автоматичні записи для екземплярів (`unit_*`).
 - Кошик із каскадом, відновлення, остаточне видалення, автоочищення за терміном.
 - Історія змін по сутності; виявлення конфліктів за полями (окремо за ключами характеристик).
@@ -37,7 +39,7 @@
 - QR-етикетки (PDF): аркуш і рулон, кирилиця, перевірка розкладки.
 - Імпорт CSV (кодування/роздільник автоматично, мапінг, характеристики) і експорт CSV/JSON.
 - Бекапи `pg_dump` (за cron і вручну), ротація; фонові завдання з повторами.
-- Авторизація спільним паролем, токени, обмеження спроб входу, перевірка версії контракту (426).
+- Авторизація спільним паролем, токени, обмеження спроб входу, перевірка версії Server API (426).
 - `epoch`/`instanceId` і виявлення відновлення бази зі старішого дампа.
 - Початкові довідкові дані (14 величин, одиниці виміру, дерево категорій з характеристиками) — один раз.
 - Docker (amd64/arm64), compose, healthcheck, `.env.example`.
