@@ -6,9 +6,10 @@
 
 ### Додано
 - `.gitattributes` (LF у репозиторії), `.editorconfig`, `global.json`, `Directory.Packages.props` (центральне керування версіями пакетів), `docs/CONTRACT-CHANGES.md`, `docs/archive/README.md`.
-- Підтверджено успішний restore/build/test етапу 1: build — 0 errors / 0 warnings; test — 150 passed / 2 skipped.
+- Підтверджено restore і code-style build етапу 1: 0 errors / 0 warnings. Серверний test run: 149 passed, 1 machine-specific performance failure, 2 explicit skipped; власник прийняв ці відхилення як non-blocking для етапу 1.
 - У реєстрі зафіксовано незалежні версії: Api 1.0.2, Application 1.0.2, Infrastructure 1.0.1, Domain 1.0.1, Tests 1.0.2.
 - Тест `Meta_server_version_equals_the_build_version`.
+- Серверний Docker/startup proof 2026-11-30: PostgreSQL 17.6 healthy, `.NET 10.0.15`, build 1.0.2, Server API 1.0.0. Прямий `/api/v1/meta` повернув `serverVersion=1.0.2`, `contractVersion=1.0.0`.
 
 ### Змінено
 - `TreatWarningsAsErrors=true` для всіх проєктів; тимчасово `NU1902;NU1903` не є помилками (ImageSharp, до етапу 7).

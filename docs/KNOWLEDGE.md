@@ -50,10 +50,10 @@
 ідентифікаторами. Точні digest усіх образів фіксуються за DEP-1 на етапі 5; зафіксовані версії SDK/runtime вище — фактичні
 версії, перевірені на сервері.
 
-Підтверджений прогін етапу 1: restore успішний; build завершився з 0 errors і 0 warnings; test — 150 passed / 2 skipped. Пропущено перевірку тексту PDF без host `pdftotext` і тест бекапу без
-host `pg_dump`/`pg_restore`; PostgreSQL-сервер для інтеграційних тестів запускається в Docker окремо від тестового процесу.
-Єдине падіння `SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms` відтворює baseline 0.5.3
-(p95 `104.1 ms`, межа `<100 ms`); нових падінь немає. Повний лог: `docs/test-runs/TEST-RUN-етап-0.txt`.
+Етап 1: restore успішний, code-style build усіх п'яти проєктів — 0 errors і 0 warnings. Серверний test run 2026-11-30: 149 passed,
+1 failure у `SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms` (p95 < 100 ms не досягається на слабкому
+сервері), 2 explicit skipped (`pdftotext` і `pg_dump` test dependencies). Власник підтвердив, що performance failure і skips через
+організацію тестів не блокують етап 1; результат не трактується як повністю зелений. Звіт: `docs/test-runs/TEST-RUN-stage-1.txt`.
 
 ## Звіт етапу 0
 
@@ -137,7 +137,7 @@ host `pg_dump`/`pg_restore`; PostgreSQL-сервер для інтеграцій
 
 ## Технічний борг (відомий, не виправлений)
 
-- Етап 1: CPM-граф до/після не змінений у порівнянні baseline; clean code-style build завершено для всіх 5 проєктів у поточній перевірці. Повний test run без пропусків із реальним PostgreSQL у Docker і перевірка запущеного `/meta.serverVersion` залишаються серверними доказами етапу.
+- Етап 1: CPM-граф до/після не змінений у порівнянні baseline; clean code-style build завершено для всіх 5 проєктів. 2026-11-30 `/api/v1/meta` повернув `serverVersion=1.0.2`, `contractVersion=1.0.0`; повний test run на PostgreSQL 17 завершений із результатом 149 passed, 1 machine-specific performance failure, 2 explicit skipped. Власник прийняв останні відхилення як non-blocking для етапу 1.
 - ImageSharp 4.1.4 тимчасово лишається за рішенням власника; залежність має бути видалена на етапі 7.
 - Імпорт: кожен рядок — окрема транзакція, а довідники (категорії/місця/теги/одиниці) читаються з БД на кожен рядок; для дуже
   великих деревах місць варто кешувати на час завдання.

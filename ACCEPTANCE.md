@@ -28,12 +28,12 @@
 | 14 | `docs/API-CONTRACT.md`, `docs/openapi.v1.json`, тест відповідності — є й узгоджені. | **немає** | |
 | 15 | Документація оновлена (DOC-1…DOC-5); застарілі файли закрито; `LIVE_CHECKLIST.md` виконано на сервері. | **немає** | |
 | 16 | **Скан R-0:** у `src/` немає заглушок, мертвих класів/членів, порожніх `catch`, «тимчасових» значень, фейкових відповідей; у `tests/` немає тестів із тихим `return`/порожніми асертами; mock/fake лише в `tests/`. | **немає** | |
-| 17 | Збережено логи `dotnet test` (усі тести виконано, пропущених немає, або кожен пропуск пояснено). | **немає** | |
+| 17 | Збережено логи `dotnet test` (усі тести виконано, пропущених немає, або кожен пропуск пояснено). | **є** | `docs/test-runs/TEST-RUN-stage-1.txt`: 149 passed, 1 machine-specific performance failure, 2 explicit skipped; власник прийняв відхилення як non-blocking для етапу 1. |
 
 ## Відкриті пункти, перенесені з baseline (етап 0)
 
 - **Пункти 1 і 5:** підтверджено: PostgreSQL 17.6 і API стартували в Docker, Android-клієнт підключився; не підтверджено: збірка образу з нуля, `HEALTHCHECK`, повнота `.env.example` (див. `LIVE_CHECKLIST.md` A). Пошук: вектори проходять, але `SearchPerformanceTests` дає p95 `104.1 ms` при межі `<100 ms` (середнє `36.8 ms`, максимум `107.2 ms`) — потрібні серверний замір і оптимізація (етапи 14–15). Логи: `docs/test-runs/TEST-RUN-baseline.txt`, `docs/test-runs/TEST-RUN-етап-0.txt`.
-- **Пункт 17:** локально підтверджено build 0 warnings/errors і чистий analyzer build; повний test run без пропусків на PostgreSQL ще чекає на Docker-перевірку етапу 1.
+- **Пункт 17:** повний прогін на PostgreSQL 17 виконано 2026-11-30; звіт `docs/test-runs/TEST-RUN-stage-1.txt`: 149 passed, 1 machine-specific performance failure та 2 explicit skipped. Власник прийняв відхилення як non-blocking для етапу 1; вони не приховуються й не називаються успішними тестами.
 - **Пункт 8:** ImageSharp 4.1.4 лишається тимчасово за рішенням власника; видалення — етап 7. До цього в `Directory.Build.props` стоїть тимчасове `WarningsNotAsErrors=NU1902;NU1903`, яке **прибирається на етапі 7.5**.
 
 ## Baseline-докази, зібрані до плану (для повторення на етапах приймання)
@@ -45,7 +45,7 @@
 
 ## Покриття тестами (baseline, етап 0)
 
-Підтверджено локально: `dotnet build Wsi.sln --no-restore -p:EnforceCodeStyleInBuild=true` — 0 errors/0 warnings; CPM-граф до/після у baseline worktree і поточному репозиторії не змінений після нормалізації секцій `dotnet list package --include-transitive`. Повний test run без пропусків із реальним PostgreSQL у Docker ще чекає перевірки етапу 1.
+Підтверджено локально: `dotnet build Wsi.sln --no-restore -p:EnforceCodeStyleInBuild=true` — 0 errors/0 warnings; CPM-граф до/після у baseline worktree і поточному репозиторії не змінився після нормалізації секцій `dotnet list package --include-transitive`. Серверний test run на PostgreSQL 17 завершився: 149 passed, 1 відомий p95-поріг performance-тесту не витримано на слабкому сервері, 2 тести мають explicit `Skipped` через організацію тестів. Власник підтвердив, що ці відхилення не блокують етап 1; повний результат наведено в `docs/test-runs/TEST-RUN-stage-1.txt`.
 
 | Вимога | Тести |
 |---|---|

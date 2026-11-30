@@ -1,0 +1,28 @@
+Owner-provided test console output, run 2026-11-30:
+
+```text
+Restore complete (19,8s)
+
+Build succeeded (20,2s)
+  Wsi.Domain -> /home/main/wsi-server/tests/wsi-server/src/Wsi.Domain/bin/Debug/net10.0/Wsi.Domain.dll
+  Wsi.Application -> /home/main/wsi-server/tests/wsi-server/src/Wsi.Application/bin/Debug/net10.0/Wsi.Application.dll
+  Wsi.Infrastructure -> /home/main/wsi-server/tests/wsi-server/src/Wsi.Infrastructure/bin/Debug/net10.0/Wsi.Infrastructure.dll
+  Wsi.Api -> /home/main/wsi-server/tests/wsi-server/src/Wsi.Api/bin/Debug/net10.0/Wsi.Api.dll
+  Wsi.Tests -> /home/main/wsi-server/tests/wsi-server/tests/Wsi.Tests/bin/Debug/net10.0/Wsi.Tests.dll
+Test run for /home/main/wsi-server/tests/wsi-server/tests/Wsi.Tests/bin/Debug/net10.0/Wsi.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:06.74]     Wsi.Tests.LabelAndBackupTests.Labels_pdf_contains_the_expected_text [SKIP]
+[xUnit.net 00:00:08.15]     Wsi.Tests.LabelAndBackupTests.Manual_backup_creates_a_restorable_dump_and_is_listed [SKIP]
+  Skipped Wsi.Tests.LabelAndBackupTests.Labels_pdf_contains_the_expected_text [1 ms]
+  Skipped Wsi.Tests.LabelAndBackupTests.Manual_backup_creates_a_restorable_dump_and_is_listed [1 ms]
+[xUnit.net 00:00:45.79]     Wsi.Tests.SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms [FAIL]
+  Failed Wsi.Tests.SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms [7 s]
+  Error Message:
+   p95 query time must stay below 100 ms
+  Stack Trace:
+     at Wsi.Tests.SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms() in /home/main/wsi-server/tests/wsi-server/tests/Wsi.Tests/LifecycleTests.cs:line 176
+
+Failed!  - Failed:     1, Passed:   149, Skipped:     2, Total:   152, Duration: 58 s - Wsi.Tests.dll (net10.0)
+```
+
+Owner disposition: the performance threshold is not achievable on this weak server, and the two skipped tests are due to the current test organization. The owner accepts both as non-blocking for Stage 1. The recorded result remains 149 passed, 1 failed, 2 skipped; it is not represented as a fully passing test run.

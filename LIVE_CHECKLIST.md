@@ -5,11 +5,9 @@
 
 ## A. Збірка та запуск
 
-- [ ] **Тести з PostgreSQL 17.6:** `docker compose -f tests/compose.tests.yaml up -d`, `WSI_TEST_PG=… dotnet test`.
-      Останній прогін: 151 тест, 148 пройшли, 2 явні skips через відсутні host-tools, 1 baseline performance failure. Лог і точні версії
-      пакетів — `docs/test-runs/TEST-RUN-етап-0.txt` та `docs/KNOWLEDGE.md`.
+- [x] **Тести з PostgreSQL 17.6:** виконано 2026-11-30 командою `WSI_TEST_PG=... dotnet test Wsi.sln --no-restore`; звіт — `docs/test-runs/TEST-RUN-stage-1.txt`. Результат: 149 passed, 1 machine-specific performance failure (p95 < 100 ms не досягається на слабкому сервері), 2 explicit skipped. Власник прийняв ці відхилення як non-blocking для етапу 1.
 - [ ] **ImageSharp 4.1.4:** тимчасова залежність за рішенням власника; ліцензійні умови зафіксувати до використання після етапу 7.
-- [ ] **`docker compose up -d --build` з нуля** на linux/amd64: образ збирається; API healthcheck стає healthy; `/healthz` → ok. Після етапу 1 образ збирається з `global.json` і `Directory.Packages.props` (змінено `Dockerfile`).
+- [x] **`docker compose up --force-recreate`** на linux/amd64: 2026-11-30 Docker build завершився, PostgreSQL `17.6` став healthy, API повторно стартував у Production `.NET 10.0.15`, build `1.0.2`, Server API `1.0.0`, listening `http://[::]:8080`. `/healthz` та compose healthcheck окремо перевірити не підтверджено.
 - [ ] **Клієнт `pg_dump` 17 в образі:** `docker compose exec api pg_dump --version`; Dockerfile встановлює `postgresql-client-17`,
       точну версію runtime-пакета ще треба зафіксувати разом із digest образу на етапі 5.
 - [x] **Непривілейований користувач і права:** при `APP_UID/APP_GID` = ваш користувач сервер пише в `data/files` і `data/backups`;

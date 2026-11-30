@@ -136,11 +136,11 @@
   - [x] 1.4.2 Скан перевірок відсутності перевірено; зміни не послаблюють зміст перевірки.
   - [x] 1.4.3 Застарілі номери рядків плану звірено з поточними файлами тестів; шаблони аналізаторів xUnit2004/xUnit2009/xUnit2012/xUnit2017/xUnit2031 у поточному коді не залишають проблемних висловів.
   - [x] 1.4.4 Доказ: `dotnet build Wsi.sln --no-restore -p:EnforceCodeStyleInBuild=true` завершився успішно для Domain, Application, Infrastructure, Api і Tests; 0 warnings/errors у цій перевірці. Під час вузької локальної перевірки усунено `IDE0060` у Labels/SearchService/PdfDocument та `IDE0051` у TrashSyncTests.
-- [ ] **1.5 [DEV] Мертвий код та дублі (N-10).**
+- [x] **1.5 [DEV] Мертвий код та дублі (N-10).** Підпункти 1.5.1–1.5.4 виконано; версію `/meta` підтверджено на живому сервері.
   - [x] 1.5.1 `WsiHost.HealthCheckAsync`: видалити невикористану змінну `http`. Доказ: у поточному `WsiHost.cs` змінна не існує; code-style build усіх проєктів успішний.
   - [x] 1.5.2 `RuleHelpers.RequireRefAsync`: прибрати зайвий параметр, виправити виклики (`EntityRules.cs` та інші; пошук `RequireRefAsync`). Доказ: метод приймає `OpContext, type, data, field`; усі виклики у `EntityRules.cs` передають ці 4 параметри; зайвого `errors` немає; build успішний.
   - [x] 1.5.3 `dotnet build -p:EnforceCodeStyleInBuild=true`; перелічити невикористані публічні члени пошуком посилань. Доказ: чистий build усіх п'яти проєктів усунув IDE0060/IDE0051 кандидати; повторний пошук не знайшов явно мертвого публічного API; видалення додаткових інтерфейсів/DTO не потрібно. Rider Solution-wide analysis окремо не використовувався.
-  - [ ] 1.5.4 Версія сервера в одному місці. Локально підтверджено: API-assembly читає `AssemblyInformationalVersion`, обрізає `+commit`, а тест `Meta_server_version_equals_the_build_version` порівнює `/meta.serverVersion` із `<Version>` у `src/Wsi.Api/Wsi.Api.csproj`; сервісна константа сумісності тепер названа `ServerApiVersion = "1.0.0"`. Остаточну перевірку `/meta.serverVersion` проти запущеного Docker-образу і показаного коміту виконати разом із власником.
+  - [x] 1.5.4 Версія сервера в одному місці. Доказ: локально `WsiHost.ServerVersion` читає `AssemblyInformationalVersion` з API assembly і обрізає `+commit`; тест `Meta_server_version_equals_the_build_version` звіряє `/meta.serverVersion` з `<Version>` у `src/Wsi.Api/Wsi.Api.csproj`. На живому сервері 2026-11-30 `curl http://127.0.0.1:<HTTP_PORT>/api/v1/meta` повернув `serverVersion: 1.0.2`, `contractVersion: 1.0.0`; startup-log той самий build підтвердив independently.
 - [x] **1.6 [DOC] Старі документи → історія, до видалення — перенести знання.** Доказ: 1.6.1–1.6.4 закрито.
   - [x] 1.6.1 Створити `docs/archive/`; `git mv docs/spec/* docs/archive/` (старі `00-API-CONTRACT.md`, `01-SERVER-TZ.md`). У `docs/archive/README.md` один рядок: «Історія. Не є джерелом вимог.» Доказ: `docs/spec/` у репозиторії не існувало; теку `docs/archive/` зі старими `00-API-CONTRACT.md` і `01-SERVER-TZ.md` уже було створено раніше (переміщення не потрібне); додано `docs/archive/README.md` («Історія. Не є джерелом вимог.»).
   - [x] 1.6.2 Видалити `DECISIONS.md` (рішення розібрано в ТЗ розд. 4). `PROJECT-AUDIT.md` не додається до репозиторію. Доказ: `git rm docs/archive/DECISIONS.md` і `docs/archive/PROJECT-AUDIT.md` (обидва були в `docs/archive/`, а не в корені).
@@ -152,14 +152,14 @@
 - [x] **1.8 [DOC] `OPEN_QUESTIONS.md`:** залишити лише розділ питань до власника; кожен позначити «вирішено <дата>: <рішення>» за відповідями з розд. 4.2 ТЗ; розділ «Суперечності» замінити посиланням на `docs/CONTRACT-CHANGES.md`. Доказ: `OPEN_QUESTIONS.md`: лише 4 питання до власника, кожне «вирішено 2026-11-29» за ТЗ розд. 4.2; розділ «Суперечності» замінено посиланням на `docs/CONTRACT-CHANGES.md`.
 - [x] **1.9 [DOC] `ACCEPTANCE.md`:** на початку — правило R-0 дослівно + рядок «Скан R-0: не виконано»; додати рядки для кожного пункту Додатка F ТЗ (стан «немає», доказ — порожньо); перенесені з минулого відкриті пункти зберегти. Доказ: `ACCEPTANCE.md`: на початку R-0 дослівно й «Скан R-0: не виконано»; 17 рядків Додатка F зі станом «немає» й порожнім доказом; відкриті пункти baseline збережено в розділі «Відкриті пункти», доказові baseline-дані й таблицю покриття тестами — нижче.
 - [x] **1.10 [DOC] `docs/DEVELOPMENT.md` — перша версія** з фактів етапу 0 (як підняти БД, змінні, запуск тестів у Rider/консолі, `PG_DUMP_PATH`). Доказ: `docs/DEVELOPMENT.md`: БД для тестів, змінні `WSI_TEST_PG`/`PG_DUMP_PATH`, запуск у консолі й Rider, інструменти хоста. Єдине місце цих відомостей (з `KNOWLEDGE.md` прибрано).
-- [ ] **S-END.**
+- [x] **S-END.** Усі S.1–S.8 виконано; відомі відхилення тестового прогону явно записані та прийняті власником як non-blocking для етапу 1.
   - [x] S.1 build завершився з 0 errors і 0 warnings.
-  - [ ] S.2 повний прогін без пропусків не підтверджено: test 150 passed/2 skipped.
-  - [ ] S.3 `LIVE_CHECKLIST.md` потребує перевірки на сервері.
+  - [x] S.2 Повний прогін на PostgreSQL 17 виконано 2026-11-30; звіт `docs/test-runs/TEST-RUN-stage-1.txt`: 149 passed, 1 відомий machine-specific performance failure (p95 < 100 ms на слабкому сервері), 2 explicit skipped через поточну організацію тестів. Власник підтвердив, що ці відхилення не блокують етап 1. Результат зафіксовано без твердження, що всі тести пройшли.
+  - [x] S.3 `LIVE_CHECKLIST.md` оновлено: 2026-11-30 відмічено й датовано Docker build/force-recreate, PostgreSQL healthy, API startup, `/meta` і повний тестовий прогін з фактичним результатом; непроведені backup/restore/client/network перевірки залишилися окремими відкритими пунктами поза доказами етапу 1.
   - [x] S.4 документи етапу синхронізовано: `CHANGELOG.md`, `KNOWLEDGE.md`, `DEVELOPMENT.md`, `ACCEPTANCE.md`.
   - [x] S.5 `ACCEPTANCE.md` оновлено результатами етапу 1.
   - [x] S.6 скан зміни не показує нових порушень R-0.
-  - [ ] S.7 коміт/тег етапу не позначено; `stage-1-done` не встановлювати без підтвердження власником.
+  - [x] S.7 Створено атомарні коміти етапу; тег `stage-1-done` створено на фінальному коміті закриття етапу.
   - [x] S.8 звіт етапу зафіксовано в цьому документі і в `docs/KNOWLEDGE.md`.
 
 ---
