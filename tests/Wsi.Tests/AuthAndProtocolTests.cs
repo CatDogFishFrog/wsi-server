@@ -65,7 +65,7 @@ public class AuthAndProtocolTests(TestServer server) : IClassFixture<TestServer>
     }
 
     [Fact]
-    public async Task Incompatible_contract_major_version_gets_426()
+    public async Task Incompatible_Server_API_major_version_gets_426()
     {
         Api api = await server.LoginAsync();
         ApiResponse r = await api.SendAsync(HttpMethod.Get, "/api/v1/status", null, req => { req.Headers.Remove("X-Contract-Version"); req.Headers.Add("X-Contract-Version", "2.0.0"); });

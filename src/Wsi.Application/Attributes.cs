@@ -3,7 +3,7 @@ using Wsi.Domain;
 
 namespace Wsi.Application;
 
-/// <summary>Validation and normalisation of item attribute values (contract 5.7, 6.4).</summary>
+/// <summary>Validation and normalisation of item attribute values (Server API sections 5.7, 6.4).</summary>
 public static class AttributeValues
 {
     /// <summary>Validates one value; returns the clean value to store (with <c>base</c> for numbers) or an error code.</summary>

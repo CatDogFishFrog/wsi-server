@@ -85,7 +85,7 @@ public sealed class FileStorage : IFileStorage
     }
 }
 
-/// <summary>Removes blobs and thumbnails that no live or trashed attachment references anymore (S-7, contract 9.4).</summary>
+/// <summary>Removes blobs and thumbnails that no live or trashed attachment references anymore (S-7, Server API section 9.4).</summary>
 public sealed class BlobGc(IStore store, FileStorage files, ILogger<BlobGc> log) : IBlobGc
 {
     public async Task CollectAsync(CancellationToken ct = default)

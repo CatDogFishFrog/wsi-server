@@ -17,12 +17,12 @@ public sealed class WsiOptions
     public string FilesDir { get; set; } = "/data/files";
     public string BackupsDir { get; set; } = "/data/backups";
     public required string ServerVersion { get; set; }
-    public required string ContractVersion { get; set; }
+    public required string ServerApiVersion { get; set; }
     public int PushMaxMutations { get; set; } = 200;
     public int ChangesMaxLimit { get; set; } = 2000;
 }
 
-/// <summary>Identity of this database (contract 4.6); set during startup.</summary>
+/// <summary>Identity of this database (Server API section 4.6); set during startup.</summary>
 public sealed class InstanceInfo
 {
     public Guid InstanceId { get; set; }
@@ -242,7 +242,7 @@ public sealed class SyncService(IStore store, InstanceInfo info, WsiOptions opti
     public JsonObject Meta() => new()
     {
         ["name"] = "Workshop Inventory Server", ["serverVersion"] = options.ServerVersion,
-        ["contractVersion"] = options.ContractVersion, ["instanceId"] = Fmt.G(info.InstanceId), ["epoch"] = Fmt.G(info.Epoch),
+        ["contractVersion"] = options.ServerApiVersion, ["instanceId"] = Fmt.G(info.InstanceId), ["epoch"] = Fmt.G(info.Epoch),
         ["authRequired"] = true,
         ["features"] = JsonX.ArrayOf(new[] { "sync", "attachments", "search", "labels", "import", "export", "backup", "history", "trash" }),
         ["defaultCurrency"] = options.DefaultCurrency, ["trashRetentionDays"] = options.TrashRetentionDays,
@@ -330,7 +330,7 @@ public sealed class TrashService(IStore store, IBlobGc gc, WsiOptions options)
         return $"{e.Type} {e.Id.ToString()[..8]}";
     }
 
-    /// <summary>Irreversibly removes a trash entry (with its cascade group); tombstones stay (contract 4.1).</summary>
+    /// <summary>Irreversibly removes a trash entry (with its cascade group); tombstones stay (Server API section 4.1).</summary>
     public async Task PurgeAsync(string entityType, Guid id, CancellationToken ct)
     {
         if (!EntityTypes.IsKnown(entityType)) throw new DomainException(ErrorCodes.NotFound, "Unknown entity type");

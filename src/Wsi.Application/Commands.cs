@@ -3,7 +3,7 @@ using Wsi.Domain;
 
 namespace Wsi.Application;
 
-/// <summary>Generic create/update of entities (contract 4.3).</summary>
+/// <summary>Generic create/update of entities (Server API section 4.3).</summary>
 public sealed class UpsertCommand
 {
     public async Task<Entity> ExecuteAsync(OpContext c, string type, Guid id, long? baseRev, JsonObject fields)
@@ -102,7 +102,7 @@ public sealed class UpsertCommand
     }
 }
 
-/// <summary>Soft delete with cascade groups and restore (contract 6.5, 10; S-10).</summary>
+/// <summary>Soft delete with cascade groups and restore (Server API sections 6.5, 10; S-10).</summary>
 public sealed class TrashCommands
 {
     public async Task<Entity> DeleteAsync(OpContext c, string type, Guid id)
@@ -166,7 +166,7 @@ public sealed class TrashCommands
     }
 }
 
-/// <summary>Stock movements (contract 5.12).</summary>
+/// <summary>Stock movements (Server API section 5.12).</summary>
 public sealed class StockCommand
 {
     public async Task<Entity> ExecuteAsync(OpContext c, JsonObject m)
@@ -271,7 +271,7 @@ public sealed class StockCommand
     }
 }
 
-/// <summary>purchase.receive (contract 6.9).</summary>
+/// <summary>purchase.receive (Server API section 6.9).</summary>
 public sealed class PurchaseReceiveCommand
 {
     private const int MaxInstances = 10_000;

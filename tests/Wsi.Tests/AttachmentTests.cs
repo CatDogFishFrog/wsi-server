@@ -230,7 +230,7 @@ public class FileStorageTests
         string dir = Path.Combine(Path.GetTempPath(), "wsi-fs-" + Guid.NewGuid().ToString("N"));
         try
         {
-            FileStorage fs = new(new WsiOptions { FilesDir = dir, ServerVersion = "test", ContractVersion = "test" });
+            FileStorage fs = new(new WsiOptions { FilesDir = dir, ServerVersion = "test", ServerApiVersion = "test" });
             using MemoryStream big = new(new byte[5000]);
             DomainException ex = await Assert.ThrowsAsync<DomainException>(() => fs.StageAsync(big, 1000, CancellationToken.None));
             Assert.Equal(ErrorCodes.PayloadTooLarge, ex.Code);

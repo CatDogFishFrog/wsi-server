@@ -4,7 +4,7 @@ using Wsi.Domain;
 
 namespace Wsi.Application;
 
-/// <summary>Attachment upload (contract 9.1): idempotent, content-addressed, owner-checked.</summary>
+/// <summary>Attachment upload (Server API section 9.1): idempotent, content-addressed, owner-checked.</summary>
 public sealed partial class AttachmentService(IStore store, IFileStorage files, EntityWriter writer, RulesRegistry rules, WsiOptions options)
 {
     [GeneratedRegex("^[0-9a-fA-F]{64}$")]

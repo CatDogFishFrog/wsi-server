@@ -31,7 +31,7 @@ public interface ILabelRenderer
     byte[] Render(IReadOnlyList<LabelContent> labels, LabelLayout layout);
 }
 
-/// <summary>Resolves label targets and validates the layout (contract 12.3); rendering is delegated to <see cref="ILabelRenderer"/>.</summary>
+/// <summary>Resolves label targets and validates the layout (Server API section 12.3); rendering is delegated to <see cref="ILabelRenderer"/>.</summary>
 public sealed class LabelService(IStore store, ILabelRenderer renderer)
 {
     private const int MaxTargets = 500, MaxCopies = 100, MaxLabels = 2000;

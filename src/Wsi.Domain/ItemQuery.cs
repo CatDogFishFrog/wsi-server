@@ -7,7 +7,7 @@ public sealed record AttrCondition(Guid DefId, string Op, decimal? Min, decimal?
 
 public sealed record SortKey(string Field, bool Desc, Guid? AttributeDefId);
 
-/// <summary>Filter/sort object of contract 7.2.</summary>
+/// <summary>Filter/sort object of Server API section 7.2.</summary>
 public sealed class ItemQuery
 {
     public static readonly string[] SortFields = ["relevance", "name", "createdAt", "updatedAt", "quantity", "category", "location", "attribute"];

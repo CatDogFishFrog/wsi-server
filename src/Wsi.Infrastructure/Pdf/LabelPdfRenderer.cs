@@ -6,7 +6,7 @@ using Wsi.Domain;
 
 namespace Wsi.Infrastructure.Pdf;
 
-/// <summary>Renders QR labels (contract 12) with an embedded Noto Sans font; no native dependencies.</summary>
+/// <summary>Renders QR labels (Server API section 12) with an embedded Noto Sans font; no native dependencies.</summary>
 public sealed class LabelPdfRenderer : ILabelRenderer
 {
     private const double Pt = 72.0 / 25.4;

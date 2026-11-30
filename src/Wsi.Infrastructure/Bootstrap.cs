@@ -69,7 +69,7 @@ public sealed class MigrationRunner(NpgsqlDataSource dataSource, ILogger<Migrati
 }
 
 /// <summary>
-/// Copy of the epoch kept outside the database (contract 4.6). Line 1: the epoch; line 2: the highest revision seen.
+/// Copy of the epoch kept outside the database (Server API section 4.6). Line 1: the epoch; line 2: the highest revision seen.
 /// The second line detects a database that was restored from an older backup of the same epoch.
 /// </summary>
 public sealed class EpochFile(WsiOptions options)

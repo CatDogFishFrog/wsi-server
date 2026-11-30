@@ -86,7 +86,7 @@ public sealed class CatalogSubscriber(CatalogModel model, IStore store) : IEvent
     }
 }
 
-/// <summary>Fan-out of "latest revision" notifications to SSE connections (contract 4.5).</summary>
+/// <summary>Fan-out of "latest revision" notifications to SSE connections (Server API section 4.5).</summary>
 public sealed class SseHub(InstanceInfo info) : IEventSubscriber
 {
     private readonly object _lock = new();

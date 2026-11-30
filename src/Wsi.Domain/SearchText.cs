@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Wsi.Domain;
 
-/// <summary>Normative text search primitives (contract 7.3): N, tokenisation, transliteration, OSA distance.</summary>
+/// <summary>Normative text search primitives (Server API section 7.3): N, tokenisation, transliteration, OSA distance.</summary>
 public static class SearchText
 {
     private static readonly Dictionary<char, string> Translit = new()

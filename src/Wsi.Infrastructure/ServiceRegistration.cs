@@ -99,8 +99,8 @@ public sealed class StartupService(MigrationRunner migrations, InstanceBootstrap
         try { free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(options.FilesDir))!).AvailableFreeSpace; }
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { }
         log.LogInformation(
-            "Workshop Inventory Server {Version} started; contract {Contract}; instanceId {InstanceId}; epoch {Epoch}; schema migrations {Migrations} (applied now: {AppliedNow}); files {Files}; backups {Backups}; free space {FreeBytes} bytes",
-            options.ServerVersion, options.ContractVersion, info.InstanceId, info.Epoch, string.Join(",", await migrations.AppliedAsync(ct)),
+            "Workshop Inventory Server {Version} started; Server API {ServerApiVersion}; instanceId {InstanceId}; epoch {Epoch}; schema migrations {Migrations} (applied now: {AppliedNow}); files {Files}; backups {Backups}; free space {FreeBytes} bytes",
+            options.ServerVersion, options.ServerApiVersion, info.InstanceId, info.Epoch, string.Join(",", await migrations.AppliedAsync(ct)),
             applied.Count, options.FilesDir, options.BackupsDir, free);
     }
 

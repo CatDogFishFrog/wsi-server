@@ -306,7 +306,7 @@ public static class OpenApi
                         ["200"] = new JsonObject { ["description"] = "Success" },
                         ["default"] = new JsonObject
                         {
-                            ["description"] = "Error (application/problem+json, see contract 2.11)",
+                            ["description"] = "Error (application/problem+json, see Server API section 2.11)",
                         },
                     },
                 };
@@ -319,8 +319,8 @@ public static class OpenApi
             ["openapi"] = "3.0.3",
             ["info"] = new JsonObject
             {
-                ["title"] = "Workshop Inventory Server API", ["version"] = WsiHost.ContractVersion,
-                ["description"] = "Generated from the routes. Request and response shapes are defined by the API contract (docs/CONTRACT-CHANGES.md until docs/API-CONTRACT.md exists).",
+                ["title"] = "Workshop Inventory Server API", ["version"] = WsiHost.ServerApiVersion,
+                ["description"] = "Generated from the routes. Request and response shapes are defined by the Server API (docs/CONTRACT-CHANGES.md until docs/API-CONTRACT.md exists).",
             },
             ["paths"] = paths,
             ["components"] = new JsonObject

@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace Wsi.Domain;
 
-/// <summary>Error codes of the API contract (section 14).</summary>
+/// <summary>Error codes of the Server API (section 14).</summary>
 public static class ErrorCodes
 {
     public const string BadRequest = "bad_request";
@@ -34,7 +34,7 @@ public static class ErrorCodes
     public const string PayloadTooLarge = "payload_too_large";
 }
 
-/// <summary>Business-level failure carrying a contract error code.</summary>
+/// <summary>Business-level failure carrying a Server API error code.</summary>
 public class DomainException : Exception
 {
     public string Code { get; }
@@ -140,7 +140,7 @@ public static class JsonX
     public static JsonObject Parse(string json) => (JsonObject)JsonNode.Parse(json)!;
 }
 
-/// <summary>Decimal values are transported as strings (contract 2.5).</summary>
+/// <summary>Decimal values are transported as strings (Server API section 2.5).</summary>
 public static class Dec
 {
     private static readonly Regex Rx = new(@"^-?\d+(\.\d+)?$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -169,7 +169,7 @@ public static class Dec
 
     public static bool IsInteger(decimal d) => d == decimal.Truncate(d);
 
-    /// <summary>Value in base units as double rounded to 12 significant digits (contract 7.4).</summary>
+    /// <summary>Value in base units as double rounded to 12 significant digits (Server API section 7.4).</summary>
     public static double BaseValue(decimal amount, decimal factor)
     {
         double v;
@@ -247,7 +247,7 @@ public static class ShortCodes
 
     public static string QrContent(string kind, string code) => $"WSI1:{kind}:{code}";
 
-    /// <summary>Recognises "WSI1:K:CODE" or a bare short code (contract 7.6). kind is null for bare codes.</summary>
+    /// <summary>Recognises "WSI1:K:CODE" or a bare short code (Server API section 7.6). kind is null for bare codes.</summary>
     public static bool TryParseScan(string? text, out string? kind, out string code)
     {
         kind = null;
@@ -270,7 +270,7 @@ public static class ShortCodes
     }
 }
 
-/// <summary>Natural ordering (contract 2.8): case-insensitive, digit runs compared as numbers.</summary>
+/// <summary>Natural ordering (Server API section 2.8): case-insensitive, digit runs compared as numbers.</summary>
 public sealed class NaturalComparer : IComparer<string?>
 {
     public static readonly NaturalComparer Instance = new();
@@ -326,7 +326,7 @@ public static class EntityTypes
         StockEntry, StockOperation, Project, ProjectLine, PurchaseLine, Attachment, SavedView
     ];
 
-    /// <summary>Entities that are managed by the server only (contract 4.3).</summary>
+    /// <summary>Entities that are managed by the server only (Server API section 4.3).</summary>
     public static readonly HashSet<string> ReadOnly = [Dimension, MeasureUnit, StockEntry, StockOperation];
 
     public static bool IsKnown(string t) => All.Contains(t);

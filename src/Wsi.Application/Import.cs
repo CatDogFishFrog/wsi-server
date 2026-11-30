@@ -5,7 +5,7 @@ using Wsi.Domain;
 
 namespace Wsi.Application;
 
-/// <summary>Minimal RFC 4180 CSV reader with delimiter and encoding detection (contract 11.2).</summary>
+/// <summary>Minimal RFC 4180 CSV reader with delimiter and encoding detection (Server API section 11.2).</summary>
 public static class CsvParser
 {
     public static (string Text, string Encoding) Decode(byte[] bytes)
@@ -396,7 +396,7 @@ public sealed class ImportService(IStore store, IImportStore files, IJobQueue jo
     }
 }
 
-/// <summary>CSV and JSON snapshot export (contract 11.3).</summary>
+/// <summary>CSV and JSON snapshot export (Server API section 11.3).</summary>
 public sealed class ExportService(IStore store)
 {
     public async Task WriteItemsCsvAsync(Stream output, CancellationToken ct)

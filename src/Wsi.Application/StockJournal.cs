@@ -3,7 +3,7 @@ using Wsi.Domain;
 
 namespace Wsi.Application;
 
-/// <summary>Maintains stockEntry, stockOperation and projectLine state (contract 5.10-5.13, S-6).</summary>
+/// <summary>Maintains stockEntry, stockOperation and projectLine state (Server API sections 5.10-5.13, S-6).</summary>
 public static class StockJournal
 {
     public static async Task<Entity> RecordAsync(OpContext c, Guid id, JsonObject fields)

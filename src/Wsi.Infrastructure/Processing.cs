@@ -14,7 +14,7 @@ using Wsi.Domain;
 
 namespace Wsi.Infrastructure;
 
-/// <summary>Reads image metadata and generates 256/1024 px thumbnails (contract 9.2-9.3).</summary>
+/// <summary>Reads image metadata and generates 256/1024 px thumbnails (Server API sections 9.2-9.3).</summary>
 public sealed class AttachmentProcessingHandler(IStore store, FileStorage files, EntityWriter writer, RulesRegistry rules,
     ILogger<AttachmentProcessingHandler> log) : IJobHandler
 {
@@ -88,7 +88,7 @@ public sealed class AttachmentProcessingHandler(IStore store, FileStorage files,
     }
 }
 
-/// <summary>Database backups with pg_dump (custom format), retention and listing (contract 11.4).</summary>
+/// <summary>Database backups with pg_dump (custom format), retention and listing (Server API section 11.4).</summary>
 public sealed class BackupHandler(NpgsqlDataSource ds, string connectionString, WsiOptions options, ILogger<BackupHandler> log) : IJobHandler
 {
     public string Kind => "backup";

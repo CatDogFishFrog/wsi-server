@@ -61,7 +61,7 @@ static void PrintStartupBanner(WebApplication app)
     WriteRow($"{new string(' ', (contentWidth - title.Length) / 2)}{title}");
     WriteBorder();
     WriteLabelValue("BUILD", version);
-    WriteLabelValue("CONTRACT", WsiHost.ContractVersion);
+    WriteLabelValue("SERVER API", WsiHost.ServerApiVersion);
     WriteLabelValue("RUNTIME", RuntimeInformation.FrameworkDescription);
     WriteLabelValue("PLATFORM", $"{RuntimeInformation.OSDescription} / {RuntimeInformation.ProcessArchitecture}");
     WriteLabelValue("ENVIRONMENT", app.Environment.EnvironmentName);

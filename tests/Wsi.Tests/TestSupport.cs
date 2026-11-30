@@ -110,7 +110,7 @@ public sealed class TestServer : IAsyncLifetime
 
 public sealed record ApiResponse(HttpStatusCode Status, JsonNode? Body, HttpResponseMessage Message);
 
-/// <summary>Thin JSON client with helpers to build contract mutations.</summary>
+/// <summary>Thin JSON client with helpers to build Server API mutations.</summary>
 public sealed class Api
 {
     private readonly HttpClient _http;

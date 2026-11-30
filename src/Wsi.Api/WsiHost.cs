@@ -15,7 +15,7 @@ public static class WsiHost
 {
     /// <summary>Server version: the single source is <c>&lt;Version&gt;</c> in the target assembly's .csproj (without the +commit suffix).</summary>
     public static readonly string ServerVersion = ReadServerVersion();
-    public const string ContractVersion = "1.0.0";
+    public const string ServerApiVersion = "1.0.0";
 
     private static string ReadServerVersion()
     {
@@ -100,7 +100,7 @@ public static class WsiHost
             FilesDir = Get("FILES_DIR", "/data/files"),
             BackupsDir = Get("BACKUPS_DIR", "/data/backups"),
             ServerVersion = ServerVersion,
-            ContractVersion = ContractVersion,
+            ServerApiVersion = ServerApiVersion,
         };
     }
 
@@ -135,7 +135,7 @@ public static class WsiHost
     }
 }
 
-/// <summary>Maps exceptions to application/problem+json (contract 2.11).</summary>
+/// <summary>Maps exceptions to application/problem+json (Server API section 2.11).</summary>
 public sealed class ErrorMiddleware(RequestDelegate next, ILogger<ErrorMiddleware> log)
 {
     public static int StatusFor(string code) => code switch
@@ -198,7 +198,7 @@ public static class Problem
     }
 }
 
-/// <summary>Contract version check and per-request logging scope (client id, device).</summary>
+/// <summary>Server API version check and per-request logging scope (client id, device).</summary>
 public sealed class RequestContextMiddleware(RequestDelegate next, ILogger<RequestContextMiddleware> log)
 {
     public async Task InvokeAsync(HttpContext ctx)
@@ -209,11 +209,11 @@ public sealed class RequestContextMiddleware(RequestDelegate next, ILogger<Reque
             if (v.Length > 0)
             {
                 string major = v.Split('.')[0];
-                if (major != WsiHost.ContractVersion.Split('.')[0])
+                if (major != WsiHost.ServerApiVersion.Split('.')[0])
                 {
                     await Problem.WriteAsync(ctx, 426, ErrorCodes.ContractUnsupported,
-                        $"Server implements contract {WsiHost.ContractVersion}; client sent {v}", null,
-                        new JsonObject { ["serverContractVersion"] = WsiHost.ContractVersion });
+                        $"Server implements Server API {WsiHost.ServerApiVersion}; client sent {v}", null,
+                        new JsonObject { ["serverContractVersion"] = WsiHost.ServerApiVersion });
                     return;
                 }
             }
@@ -255,7 +255,7 @@ public static class ApiActor
     public static ActorContext Of(HttpContext ctx) => (ActorContext)ctx.Items["actor"]!;
 }
 
-/// <summary>Bearer authentication for everything under /api/v1 except /meta and /auth/login (contract 3.3).</summary>
+/// <summary>Bearer authentication for everything under /api/v1 except /meta and /auth/login (Server API section 3.3).</summary>
 public sealed class AuthMiddleware(RequestDelegate next)
 {
     private static readonly HashSet<string> Public = ["/api/v1/meta", "/api/v1/auth/login", "/openapi/v1.json"];

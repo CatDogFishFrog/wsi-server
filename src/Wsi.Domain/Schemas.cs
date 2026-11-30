@@ -9,7 +9,7 @@ public enum FieldKind
     Links, Price, LastPrice, CustomFields, Attributes, Options, Object, Timestamp,
 }
 
-/// <summary>Description of one entity field (contract section 5).</summary>
+/// <summary>Description of one entity field (Server API section 5).</summary>
 public sealed class FieldSpec
 {
     public required string Name { get; init; }
@@ -268,7 +268,7 @@ public sealed class ValidationResult
     public bool Ok => Errors.Count == 0;
 }
 
-/// <summary>Structural validation of client-supplied field values (contract 2.7 and section 5).</summary>
+/// <summary>Structural validation of client-supplied field values (Server API sections 2.7 and 5).</summary>
 public static class SchemaValidator
 {
     private static readonly Regex Currency = new("^[A-Z]{3}$", RegexOptions.Compiled);
