@@ -213,7 +213,7 @@ public class SchemaTests
         SchemaValidator.ApplyDefaults(Schemas.Get(EntityTypes.Item), d);
         Assert.True(d.ContainsKey("categoryId"));
         Assert.Null(d["categoryId"]);
-        Assert.Equal(0, d.Arr("tagIds")!.Count);
+        Assert.Empty(d.Arr("tagIds")!);
         Assert.False(d.Bool("isDraft", true));
     }
 }

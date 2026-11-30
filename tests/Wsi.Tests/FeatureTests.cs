@@ -226,7 +226,7 @@ public class SearchFilterTests(TestServer server) : IClassFixture<TestServer>
         Assert.Null((await api.GetOkAsync($"/api/v1/search/global?q=WSI1:P:{code}"))["codeMatch"]);
         Assert.Null((await api.GetOkAsync("/api/v1/search/global?q=ZZZZ-ZZZZ"))["codeMatch"]);
         JsonObject empty = await api.GetOkAsync("/api/v1/search/global?q=");
-        Assert.Equal(0, empty.Arr("items")!.Count);
+        Assert.Empty(empty.Arr("items")!);
     }
 }
 
@@ -358,10 +358,10 @@ public class ImportExportTests(TestServer server) : IClassFixture<TestServer>
         Guid item = await api.NewItemAsync("Експорт; \"складний\" рядок", extra: J($"{{\"categoryId\":\"{cat}\",\"tagIds\":[\"{tag}\"],\"aliases\":[\"al1\",\"al2\"],\"minStock\":\"3\",\"manufacturer\":\"ACME\"}}"));
         await api.AppliedAsync(Api.Stock(item, "in", "7", to: box, reason: "other"));
 
-        HttpResponseMessage resp = await api.Http.GetAsync("/api/v1/export/items.csv");
+        HttpResponseMessage resp = await api.Http.GetAsync("/api/v1/export/items.csv", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         Assert.Equal("text/csv", resp.Content.Headers.ContentType!.MediaType);
-        byte[] bytes = await resp.Content.ReadAsByteArrayAsync();
+        byte[] bytes = await resp.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
         Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes.Take(3).ToArray());
         string text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
         List<string[]> rows = Application.CsvParser.Parse(text, ';');
@@ -395,27 +395,40 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
     private static JsonObject J(string json) => JsonX.Parse(json);
     private const string Sheet = "{\"mode\":\"sheet\",\"pageSize\":\"A4\",\"labelWidthMm\":63.5,\"labelHeightMm\":38.1,\"columns\":3,\"rows\":7,\"marginTopMm\":15,\"marginLeftMm\":7,\"gapXMm\":2.5,\"gapYMm\":0,\"qrSizeMm\":24,\"showName\":true,\"showPath\":true}";
 
-    [Fact]
-    public async Task Labels_pdf_is_generated_and_contains_the_text()
+    private async Task<(byte[] Pdf, string Code)> CreateLocationLabelPdfAsync()
     {
         Api api = await server.LoginAsync();
         Guid shelf = await api.NewLocationAsync("Майстерня");
         Guid box = await api.NewLocationAsync("Коробка з резисторами", shelf);
         string code = (await api.EntityAsync("location", box))!.Str("shortCode")!;
         JsonObject req = J($"{{\"layout\":{Sheet},\"targets\":[{{\"kind\":\"location\",\"id\":\"{box}\"}}],\"copies\":25}}");
-        HttpResponseMessage resp = await api.Http.PostAsync("/api/v1/labels/pdf", new StringContent(req.ToJsonString(), Encoding.UTF8, "application/json"));
+        HttpResponseMessage resp = await api.Http.PostAsync("/api/v1/labels/pdf", new StringContent(req.ToJsonString(), Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         Assert.Equal("application/pdf", resp.Content.Headers.ContentType!.MediaType);
-        byte[] pdf = await resp.Content.ReadAsByteArrayAsync();
+        return (await resp.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken), code);
+    }
+
+    [Fact]
+    public async Task Labels_pdf_is_generated_with_the_expected_page_count()
+    {
+        (byte[] pdf, _) = await CreateLocationLabelPdfAsync();
         Assert.Equal("%PDF-", Encoding.ASCII.GetString(pdf, 0, 5));
         Assert.Contains("/Count 2", Encoding.Latin1.GetString(pdf));
+    }
 
+    [Fact]
+    public async Task Labels_pdf_contains_the_expected_text()
+    {
+        if (RunTool("pdftotext", "-v") is null)
+            Assert.Skip("pdftotext is unavailable in the test host PATH; PDF text validation requires Poppler.");
+
+        (byte[] pdf, string code) = await CreateLocationLabelPdfAsync();
         string path = Path.Combine(Path.GetTempPath(), "wsi-labels-" + Guid.NewGuid().ToString("N") + ".pdf");
-        await File.WriteAllBytesAsync(path, pdf);
+        await File.WriteAllBytesAsync(path, pdf, TestContext.Current.CancellationToken);
         try
         {
             string? text = RunTool("pdftotext", $"-layout \"{path}\" -");
-            if (text is null) return; // poppler is optional for the test run
+            Assert.NotNull(text);
             Assert.Contains("Коробка", text);
             Assert.Contains("резисторами", text);
             Assert.Contains("Майстерня", text);
@@ -432,9 +445,9 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
         Guid proj = await api.NewProjectAsync("Рулон-проєкт");
         Guid item = await api.NewItemAsync("Рулон-предмет");
         JsonObject req = J($"{{\"layout\":{{\"mode\":\"roll\",\"labelWidthMm\":50,\"labelHeightMm\":30,\"qrSizeMm\":24}},\"targets\":[{{\"kind\":\"location\",\"id\":\"{loc}\"}},{{\"kind\":\"project\",\"id\":\"{proj}\"}},{{\"kind\":\"item\",\"id\":\"{item}\"}}]}}");
-        HttpResponseMessage resp = await api.Http.PostAsync("/api/v1/labels/pdf", new StringContent(req.ToJsonString(), Encoding.UTF8, "application/json"));
+        HttpResponseMessage resp = await api.Http.PostAsync("/api/v1/labels/pdf", new StringContent(req.ToJsonString(), Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        Assert.Contains("/Count 3", Encoding.Latin1.GetString(await resp.Content.ReadAsByteArrayAsync()));
+        Assert.Contains("/Count 3", Encoding.Latin1.GetString(await resp.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)));
     }
 
     [Fact]
@@ -463,7 +476,11 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Manual_backup_creates_a_restorable_dump_and_is_listed()
     {
-        if (RunTool("pg_dump", "--version") is null) return; // pg_dump is required (present in the Docker image)
+        if (RunTool("pg_dump", "--version") is null)
+            Assert.Skip("pg_dump is unavailable in the test host PATH; a PostgreSQL container does not expose its client tools to the Windows test process.");
+        if (RunTool("pg_restore", "--version") is null)
+            Assert.Skip("pg_restore is unavailable in the test host PATH; a PostgreSQL container does not expose its client tools to the Windows test process.");
+
         Api api = await server.LoginAsync();
         await api.NewLocationAsync("Для бекапу");
         ApiResponse start = await api.SendAsync(HttpMethod.Post, "/api/v1/backups");
@@ -472,14 +489,15 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
         Assert.True(job.Str("status") == "succeeded", job.ToJsonString());
         string file = job.Obj("result")!.Str("fileName")!;
         Assert.Contains("wsi-", file);
-        Assert.True(file.EndsWith(".dump", StringComparison.Ordinal));
+        Assert.EndsWith(".dump", file, StringComparison.Ordinal);
         string path = Path.Combine(server.BackupsDir, file);
         Assert.True(File.Exists(path));
         List<JsonObject> list = (await api.GetOkAsync("/api/v1/backups")).Arr("backups")!.Cast<JsonObject>().ToList();
-        Assert.Single(list.Where(b => b.Str("kind") == "manual"));
+        Assert.Single(list, b => b.Str("kind") == "manual");
         Assert.True(list[0].Long("sizeBytes") > 0);
         string? toc = RunTool("pg_restore", $"--list \"{path}\"");
-        if (toc is not null) Assert.Contains("entities", toc);
+        Assert.NotNull(toc);
+        Assert.Contains("entities", toc);
         JsonObject status = await api.GetOkAsync("/api/v1/status");
         Assert.NotNull(status["lastBackupAt"]);
     }

@@ -1,0 +1,250 @@
+  Determining projects to restore...
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-gwg2-r3hj-4w44 [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-gwg2-r3hj-4w44 [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-gwg2-r3hj-4w44 [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j3p4-wp97-rph4 [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j3p4-wp97-rph4 [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j9gm-c75j-xc9q [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j9gm-c75j-xc9q [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-jjfr-hcj7-qf5w [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-jjfr-hcj7-qf5w [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-rxmq-m78w-7wmc [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-rxmq-m78w-7wmc [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-v76p-62qx-wwq2 [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-v76p-62qx-wwq2 [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-wmxv-xphr-5c9g [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-wmxv-xphr-5c9g [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j3p4-wp97-rph4 [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j9gm-c75j-xc9q [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-jjfr-hcj7-qf5w [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-rxmq-m78w-7wmc [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-v76p-62qx-wwq2 [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-wmxv-xphr-5c9g [D:\Old_folder\Projects\C#\wsi-server\Wsi.sln]
+  All projects are up-to-date for restore.
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-gwg2-r3hj-4w44
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j3p4-wp97-rph4
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j9gm-c75j-xc9q
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-jjfr-hcj7-qf5w
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-rxmq-m78w-7wmc
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-v76p-62qx-wwq2
+D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\Wsi.Tests.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-wmxv-xphr-5c9g
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-gwg2-r3hj-4w44
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j3p4-wp97-rph4
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j9gm-c75j-xc9q
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-jjfr-hcj7-qf5w
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-rxmq-m78w-7wmc
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-v76p-62qx-wwq2
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\Wsi.Api.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-wmxv-xphr-5c9g
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-gwg2-r3hj-4w44
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j3p4-wp97-rph4
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-j9gm-c75j-xc9q
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-jjfr-hcj7-qf5w
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-rxmq-m78w-7wmc
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1903: Package 'SixLabors.ImageSharp' 3.1.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-v76p-62qx-wwq2
+D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\Wsi.Infrastructure.csproj : warning NU1902: Package 'SixLabors.ImageSharp' 3.1.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-wmxv-xphr-5c9g
+  Wsi.Domain -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Domain\bin\Debug\net10.0\Wsi.Domain.dll
+  Wsi.Application -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Application\bin\Debug\net10.0\Wsi.Application.dll
+  Wsi.Infrastructure -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\bin\Debug\net10.0\Wsi.Infrastructure.dll
+  Wsi.Api -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\bin\Debug\net10.0\Wsi.Api.dll
+  Wsi.Tests -> D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\bin\Debug\net10.0\Wsi.Tests.dll
+Test run for D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\bin\Debug\net10.0\Wsi.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 10.0.15)
+[xUnit.net 00:00:00.18]   Discovering: Wsi.Tests
+[xUnit.net 00:00:00.32]   Discovered:  Wsi.Tests
+[xUnit.net 00:00:00.33]   Starting:    Wsi.Tests
+{"Timestamp":"2026-11-30T00:16:42.968Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.SearchApiVectorTests.Changes_are_visible_to_search_immediately [704 ms]
+  Passed Wsi.Tests.SearchApiVectorTests.Appendix_A_vectors_hold_through_the_http_api [318 ms]
+  Passed Wsi.Tests.NaturalSortTests.Digit_runs_compare_as_numbers_and_case_is_ignored [1 ms]
+  Passed Wsi.Tests.LabelLayoutTests.Qr_larger_than_label_is_rejected [5 ms]
+  Passed Wsi.Tests.LabelLayoutTests.Roll_ignores_grid_fields [2 ms]
+  Passed Wsi.Tests.LabelLayoutTests.Too_small_qr_is_rejected [< 1 ms]
+  Passed Wsi.Tests.LabelLayoutTests.Contract_example_is_valid [< 1 ms]
+  Passed Wsi.Tests.LabelLayoutTests.Grid_must_fit_the_page [2 ms]
+  Passed Wsi.Tests.PdfTests.Labels_render_to_a_valid_looking_pdf_with_embedded_font [332 ms]
+  Passed Wsi.Tests.PdfTests.Font_covers_cyrillic_and_latin [2 ms]
+  Passed Wsi.Tests.SchemaTests.Create_requires_mandatory_fields_and_rejects_unknown_and_server_fields [< 1 ms]
+  Passed Wsi.Tests.SchemaTests.Limits_are_enforced [< 1 ms]
+  Passed Wsi.Tests.SchemaTests.Values_are_normalised [18 ms]
+  Passed Wsi.Tests.SchemaTests.Defaults_make_nullable_fields_present [< 1 ms]
+{"Timestamp":"2026-11-30T00:16:49.582Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.AuthAndProtocolTests.Responses_do_not_escape_cyrillic [69 ms]
+  Passed Wsi.Tests.AuthAndProtocolTests.Protected_endpoints_need_a_valid_token [8 ms]
+  Passed Wsi.Tests.AuthAndProtocolTests.Json_responses_are_gzip_compressed_on_request_and_keep_utf8 [19 ms]
+  Passed Wsi.Tests.AuthAndProtocolTests.Status_reports_counts_and_storage [1 s]
+  Passed Wsi.Tests.AuthAndProtocolTests.Security_headers_are_set_and_unknown_routes_return_a_json_problem [22 ms]
+  Passed Wsi.Tests.AuthAndProtocolTests.Login_rejects_wrong_password_and_logout_revokes_the_token [34 ms]
+  Passed Wsi.Tests.AuthAndProtocolTests.Malformed_json_is_a_bad_request_problem [10 ms]
+  Passed Wsi.Tests.AuthAndProtocolTests.Health_meta_and_openapi_are_public [86 ms]
+  Passed Wsi.Tests.AuthAndProtocolTests.Incompatible_contract_major_version_gets_426 [16 ms]
+  Passed Wsi.Tests.SearchVectorTests.Name_prefix_gives_a_bonus_and_exact_beats_fuzzy [7 ms]
+  Passed Wsi.Tests.SearchVectorTests.Appendix_A_query(query: "захисту", expected: "I3") [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Appendix_A_query(query: "esp32 мм", expected: "") [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Appendix_A_query(query: "termousadka", expected: "I4") [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Appendix_A_query(query: "resistor", expected: "I5") [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Appendix_A_query(query: "4s 30a", expected: "I3") [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Appendix_A_query(query: "термоусодка", expected: "I4") [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Appendix_A_query(query: "термоусадка", expected: "I4") [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Appendix_A_query(query: "heat shrink", expected: "I4") [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Appendix_A_query(query: "esp", expected: "I1,I2") [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Appendix_A_query(query: "esp32", expected: "I1") [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Appendix_A_query(query: "есп32", expected: "I1") [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Osa_counts_transpositions_as_one_edit [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Global_search_recognises_short_codes [39 ms]
+  Passed Wsi.Tests.SearchVectorTests.Transliteration_vectors [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Normalisation_vectors [< 1 ms]
+  Passed Wsi.Tests.SearchVectorTests.Token_vectors [1 ms]
+{"Timestamp":"2026-11-30T00:16:56.854Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.SearchFilterTests.Sorting_is_natural_and_paging_reports_the_total [2 s]
+  Passed Wsi.Tests.SearchFilterTests.Stock_modes_filter_by_derived_totals [364 ms]
+  Passed Wsi.Tests.SearchFilterTests.Attribute_range_uses_unit_conversion_and_enum_in_filters [247 ms]
+  Passed Wsi.Tests.SearchFilterTests.Location_and_tag_filters [214 ms]
+  Passed Wsi.Tests.SearchFilterTests.Category_filter_includes_subcategories_unless_disabled [171 ms]
+  Passed Wsi.Tests.SearchFilterTests.Tracking_mode_condition_draft_and_project_filters [265 ms]
+  Passed Wsi.Tests.SearchFilterTests.Invalid_queries_are_validation_errors [11 ms]
+  Passed Wsi.Tests.SearchFilterTests.Global_search_finds_locations_and_projects_and_recognises_codes [84 ms]
+    first query after a change (incremental rebuild): 289 ms
+    index build 1139 ms; query avg 36.8 ms, p95 104.1 ms, max 107.2 ms
+[xUnit.net 00:00:29.53]     Wsi.Tests.SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms [FAIL]
+[xUnit.net 00:00:29.53]       p95 query time must stay below 100 ms
+[xUnit.net 00:00:29.53]       Stack Trace:
+[xUnit.net 00:00:29.53]         D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\LifecycleTests.cs(176,0): at Wsi.Tests.SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms()
+[xUnit.net 00:00:29.53]            at System.RuntimeMethodHandle.InvokeMethod(ObjectHandleOnStack target, Void** arguments, ObjectHandleOnStack sig, BOOL isConstructor, ObjectHandleOnStack result)
+[xUnit.net 00:00:29.53]            at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+[xUnit.net 00:00:29.53]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Wsi.Tests.SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms [3 s]
+  Error Message:
+   p95 query time must stay below 100 ms
+  Stack Trace:
+     at Wsi.Tests.SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms() in D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\LifecycleTests.cs:line 176
+   at System.RuntimeMethodHandle.InvokeMethod(ObjectHandleOnStack target, Void** arguments, ObjectHandleOnStack sig, BOOL isConstructor, ObjectHandleOnStack result)
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+{"Timestamp":"2026-11-30T00:17:09.053Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.ConvergenceTests.Two_clients_writing_at_once_end_up_with_the_same_state [3 s]
+{"Timestamp":"2026-11-30T00:17:17.600Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.ImportExportTests.Utf8_comma_file_with_unknown_category_reports_row_errors_when_creation_is_off [2 s]
+  Passed Wsi.Tests.ImportExportTests.Snapshot_contains_every_entity_type [110 ms]
+  Passed Wsi.Tests.ImportExportTests.Invalid_mapping_and_unknown_imports_are_rejected [18 ms]
+  Passed Wsi.Tests.ImportExportTests.Cp1251_semicolon_file_is_previewed_mapped_and_imported_with_row_errors [689 ms]
+  Passed Wsi.Tests.ImportExportTests.Items_csv_export_has_bom_semicolons_and_derived_columns [177 ms]
+  Passed Wsi.Tests.CronTests.Invalid_expressions_are_rejected [< 1 ms]
+  Passed Wsi.Tests.CronTests.Steps_lists_ranges_and_weekdays [< 1 ms]
+  Passed Wsi.Tests.CronTests.Daily_at_three [< 1 ms]
+{"Timestamp":"2026-11-30T00:17:25.770Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.LabelAndBackupTests.Invalid_label_requests_are_rejected_with_clear_errors [2 s]
+  Passed Wsi.Tests.LabelAndBackupTests.Roll_mode_makes_one_page_per_label_and_all_target_kinds_work [182 ms]
+  Passed Wsi.Tests.LabelAndBackupTests.Manual_backup_creates_a_restorable_dump_and_is_listed [6 ms]
+  Passed Wsi.Tests.LabelAndBackupTests.Labels_pdf_is_generated_and_contains_the_text [125 ms]
+{"Timestamp":"2026-11-30T00:17:33.180Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.SyncTests.History_pages_newest_first [2 s]
+  Passed Wsi.Tests.SyncTests.Changes_are_paged_ordered_by_unique_revisions [201 ms]
+  Passed Wsi.Tests.SyncTests.Sse_announces_the_latest_revision_after_a_commit [42 ms]
+  Passed Wsi.Tests.SyncTests.The_same_mutation_sent_concurrently_is_applied_exactly_once [2 s]
+  Passed Wsi.Tests.SyncTests.Resync_is_demanded_for_a_foreign_epoch_instance_or_future_revision [33 ms]
+  Passed Wsi.Tests.SyncTests.Invalid_paging_parameters_are_bad_requests_and_limit_is_clamped [32 ms]
+  Passed Wsi.Tests.SyncTests.Parallel_pushes_serialise_without_losing_updates_or_reusing_revisions [2 s]
+  Passed Wsi.Tests.SyncTests.Tombstones_carry_no_data [80 ms]
+{"Timestamp":"2026-11-30T00:17:45.417Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+{"Timestamp":"2026-11-30T00:17:50.665Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.InstanceBootstrap","Message":"The database was replaced or restored (stored epoch 9a379915-e917-41d5-b9b5-864668a28933, database epoch 9a379915-e917-41d5-b9b5-864668a28933, stored revision 1202, database revision 202); new epoch 8a32a330-82e1-4e30-a660-ac6b3b8c170f","State":{"File":"9a379915-e917-41d5-b9b5-864668a28933","Db":"9a379915-e917-41d5-b9b5-864668a28933","Mark":1202,"Rev":202,"Epoch":"8a32a330-82e1-4e30-a660-ac6b3b8c170f","{OriginalFormat}":"The database was replaced or restored (stored epoch {File}, database epoch {Db}, stored revision {Mark}, database revision {Rev}); new epoch {Epoch}"},"Scopes":[]}
+{"Timestamp":"2026-11-30T00:17:50.734Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.EpochTests.A_database_rolled_back_to_an_older_revision_gets_a_new_epoch [5 s]
+{"Timestamp":"2026-11-30T00:17:53.030Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+{"Timestamp":"2026-11-30T00:17:55.290Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.InstanceBootstrap","Message":"The database was replaced or restored (stored epoch (null), database epoch 8a32a330-82e1-4e30-a660-ac6b3b8c170f, stored revision (null), database revision 202); new epoch 4dc6e176-09d8-4a30-afa3-7fbaeb889820","State":{"File":null,"Db":"8a32a330-82e1-4e30-a660-ac6b3b8c170f","Mark":null,"Rev":202,"Epoch":"4dc6e176-09d8-4a30-afa3-7fbaeb889820","{OriginalFormat}":"The database was replaced or restored (stored epoch {File}, database epoch {Db}, stored revision {Mark}, database revision {Rev}); new epoch {Epoch}"},"Scopes":[]}
+{"Timestamp":"2026-11-30T00:17:55.520Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.EpochTests.Epoch_is_stable_across_restarts_and_changes_when_the_file_copy_is_lost [4 s]
+{"Timestamp":"2026-11-30T00:18:00.662Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.RestartTests.Seed_reference_data_matches_the_specification [228 ms]
+{"Timestamp":"2026-11-30T00:18:04.954Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.RestartTests.Seed_runs_once_and_data_survives_a_restart [4 s]
+  Passed Wsi.Tests.FileStorageTests.Staging_enforces_the_upload_limit_and_cleans_up [18 ms]
+{"Timestamp":"2026-11-30T00:18:10.160Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.RateLimitTests.Five_failures_lock_logins_with_429_and_retry_after [142 ms]
+{"Timestamp":"2026-11-30T00:18:15.271Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.MutationTests.Validation_errors_list_the_offending_fields [430 ms]
+  Passed Wsi.Tests.MutationTests.Create_assigns_server_fields_defaults_short_code_and_history [1 s]
+  Passed Wsi.Tests.MutationTests.Server_managed_entities_cannot_be_written [36 ms]
+  Passed Wsi.Tests.MutationTests.Disjoint_concurrent_edits_merge_and_overlapping_edits_conflict [117 ms]
+  Passed Wsi.Tests.MutationTests.Attributes_merge_per_key_compute_base_and_null_removes [307 ms]
+  Passed Wsi.Tests.MutationTests.Trees_reject_cycles_and_non_empty_deletes [195 ms]
+  Passed Wsi.Tests.MutationTests.Tag_names_are_unique_and_deleting_a_tag_removes_it_from_items [120 ms]
+  Passed Wsi.Tests.MutationTests.Dependency_on_an_earlier_applied_mutation_works [47 ms]
+  Passed Wsi.Tests.MutationTests.Same_mutation_id_is_a_duplicate_with_the_original_result [33 ms]
+  Passed Wsi.Tests.MutationTests.Unknown_references_are_rejected [42 ms]
+  Passed Wsi.Tests.MutationTests.Project_status_sets_started_and_finished_timestamps [198 ms]
+  Passed Wsi.Tests.MutationTests.Updating_unknown_entity_is_not_found_and_unknown_type_is_validation_failed [21 ms]
+  Passed Wsi.Tests.MutationTests.Used_uom_cannot_be_deleted [60 ms]
+  Passed Wsi.Tests.MutationTests.Related_items_are_mirrored_symmetrically [187 ms]
+  Passed Wsi.Tests.MutationTests.Quantity_items_need_a_uom_and_unit_items_must_not_have_one [31 ms]
+  Passed Wsi.Tests.MutationTests.Invalid_occurredAt_is_rejected [6 ms]
+  Passed Wsi.Tests.MutationTests.Removing_a_used_enum_option_is_in_use [119 ms]
+  Passed Wsi.Tests.MutationTests.Failed_dependency_skips_dependent_mutations_in_the_same_batch [12 ms]
+  Passed Wsi.Tests.MutationTests.Push_batch_is_limited_to_200_mutations [8 ms]
+  Passed Wsi.Tests.MutationTests.Purchase_lines_follow_the_status_rules [163 ms]
+  Passed Wsi.Tests.MutationTests.Creating_an_existing_id_conflicts_with_already_exists [32 ms]
+  Passed Wsi.Tests.MutationTests.Saved_view_query_is_validated [28 ms]
+  Passed Wsi.Tests.MutationTests.Immutable_fields_are_rejected_unless_unchanged [105 ms]
+  Passed Wsi.Tests.CsvTests.Detects_windows_1251_and_bom [2 ms]
+  Passed Wsi.Tests.CsvTests.Escape_quotes_only_when_needed [< 1 ms]
+  Passed Wsi.Tests.CsvTests.Parses_quotes_newlines_and_detects_delimiter [5 ms]
+  Passed Wsi.Tests.DecimalTests.Parse_follows_contract_limits(text: "-4.7", ok: True) [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.Parse_follows_contract_limits(text: "1234567890123456789", ok: False) [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.Parse_follows_contract_limits(text: "1e5", ok: False) [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.Parse_follows_contract_limits(text: "0.000001", ok: True) [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.Parse_follows_contract_limits(text: "10", ok: True) [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.Parse_follows_contract_limits(text: "0.0000001", ok: False) [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.Parse_follows_contract_limits(text: "1,5", ok: False) [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.Parse_follows_contract_limits(text: "", ok: False) [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.Format_is_canonical(input: "-0.0", expected: "0") [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.Format_is_canonical(input: "10.000", expected: "10") [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.Format_is_canonical(input: "4.70", expected: "4.7") [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.Format_is_canonical(input: "0.5", expected: "0.5") [< 1 ms]
+  Passed Wsi.Tests.DecimalTests.BaseValue_rounds_to_12_significant_digits [< 1 ms]
+{"Timestamp":"2026-11-30T00:18:24.239Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.AttachmentTests.Bad_uploads_are_rejected_without_side_effects [2 s]
+  Passed Wsi.Tests.AttachmentTests.Attachments_can_belong_to_locations_projects_and_instances [142 ms]
+  Passed Wsi.Tests.AttachmentTests.Upload_creates_the_attachment_with_server_fields_and_main_flag [183 ms]
+  Passed Wsi.Tests.AttachmentTests.Thumbnails_are_generated_without_upscaling_and_keep_transparency [784 ms]
+  Passed Wsi.Tests.AttachmentTests.Non_images_get_no_thumbnail [1 s]
+  Passed Wsi.Tests.AttachmentTests.Uploading_to_a_deleted_owner_is_rejected [103 ms]
+  Passed Wsi.Tests.AttachmentTests.Content_is_served_with_etag_disposition_and_ranges [105 ms]
+  Passed Wsi.Tests.AttachmentTests.Deleting_the_owner_hides_files_and_purge_removes_unreferenced_blobs_only [393 ms]
+  Passed Wsi.Tests.AttachmentTests.Upload_is_idempotent_and_conflicts_on_different_content [88 ms]
+  Passed Wsi.Tests.ItemQueryTests.Defaults_and_errors [4 ms]
+  Passed Wsi.Tests.IdsAndCodesTests.Normalize_maps_ambiguous_letters(input: " o1il 0000", expected: "01110000") [< 1 ms]
+  Passed Wsi.Tests.IdsAndCodesTests.Normalize_maps_ambiguous_letters(input: "abcd-ef12", expected: "ABCDEF12") [< 1 ms]
+  Passed Wsi.Tests.IdsAndCodesTests.Uuid5_matches_rfc4122_reference_vector [< 1 ms]
+  Passed Wsi.Tests.IdsAndCodesTests.Generated_short_codes_use_the_contract_alphabet [< 1 ms]
+  Passed Wsi.Tests.IdsAndCodesTests.Stock_entry_id_is_deterministic_per_item_and_place [2 ms]
+  Passed Wsi.Tests.IdsAndCodesTests.Scan_text_recognises_qr_and_bare_codes [1 ms]
+{"Timestamp":"2026-11-30T00:18:34.939Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.StockTests.Unit_instances_write_automatic_journal_records_and_project_counts [2 s]
+  Passed Wsi.Tests.StockTests.Zero_quantity_tombstones_the_entry_and_it_is_revived_with_the_same_id [175 ms]
+  Passed Wsi.Tests.StockTests.Receiving_requires_an_item_and_the_ordered_status [91 ms]
+  Passed Wsi.Tests.StockTests.Receiving_a_unit_item_creates_instances [134 ms]
+  Passed Wsi.Tests.StockTests.Receiving_an_order_partially_then_fully_updates_lines_and_stock [270 ms]
+  Passed Wsi.Tests.StockTests.Stock_without_a_place_and_negative_quantities_are_allowed [133 ms]
+  Passed Wsi.Tests.StockTests.Invalid_stock_operations_are_rejected_with_precise_codes [257 ms]
+  Passed Wsi.Tests.StockTests.Instances_exist_only_for_unit_items [84 ms]
+  Passed Wsi.Tests.StockTests.Receiving_twice_with_the_same_mutation_id_changes_stock_once [104 ms]
+  Passed Wsi.Tests.StockTests.In_out_move_count_maintain_entries_and_journal [295 ms]
+  Passed Wsi.Tests.StockTests.Client_created_project_line_blocks_a_duplicate_for_the_same_pair [238 ms]
+  Passed Wsi.Tests.StockTests.Moving_to_and_from_a_project_tracks_the_project_line [243 ms]
+{"Timestamp":"2026-11-30T00:18:44.357Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+{"Timestamp":"2026-11-30T00:18:46.688Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.PasswordChangeTests.Changing_the_password_invalidates_every_token [2 s]
+{"Timestamp":"2026-11-30T00:18:52.154Z ","EventId":0,"LogLevel":"Warning","Category":"Wsi.Infrastructure.MaintenanceService","Message":"Time zone Europe/Kyiv was not found; using UTC for the backup schedule","State":{"Tz":"Europe/Kyiv","{OriginalFormat}":"Time zone {Tz} was not found; using UTC for the backup schedule"},"Scopes":[]}
+  Passed Wsi.Tests.TrashTests.Trash_list_pages_with_a_cursor [2 s]
+  Passed Wsi.Tests.TrashTests.Delete_is_idempotent_and_restore_requires_the_trash [140 ms]
+  Passed Wsi.Tests.TrashTests.Restoring_a_location_whose_parent_is_gone_is_rejected [216 ms]
+  Passed Wsi.Tests.TrashTests.Deleting_an_item_cascades_hides_stock_and_restore_brings_everything_back [382 ms]
+  Passed Wsi.Tests.TrashTests.Retention_cleanup_purges_old_entries [2 s]
+  Passed Wsi.Tests.TrashTests.Purging_removes_the_entry_but_keeps_tombstones_and_cascade_members_go_too [196 ms]
+[xUnit.net 00:02:23.06]   Finished:    Wsi.Tests
+
+Test Run Failed.
+Total tests: 150
+     Passed: 149
+     Failed: 1
+ Total time: 2,4004 Minutes

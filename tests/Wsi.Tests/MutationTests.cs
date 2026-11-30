@@ -19,7 +19,7 @@ public class MutationTests(TestServer server) : IClassFixture<TestServer>
         Assert.True(ShortCodes.IsValidCode(e.Str("shortCode")!));
         foreach (string f in new[] { "categoryId", "minStock", "reorderQuantity", "condition", "manufacturer", "mpn", "notes", "lastPrice" })
             Assert.True(e.ContainsKey(f), "missing nullable field " + f);
-        Assert.Equal(0, e.Arr("tagIds")!.Count);
+        Assert.Empty(e.Arr("tagIds")!);
         Assert.False(e.Bool("isDraft", true));
         Assert.True(e.Long("rev")!.Value > 0);
 

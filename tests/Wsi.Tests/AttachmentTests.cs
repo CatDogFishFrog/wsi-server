@@ -112,18 +112,18 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
         byte[] data = Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("0123456789", 100)));
         Guid id = Guid.NewGuid();
         await Upload(api, id, data, "item", item, "Опис товару.txt", "text/plain");
-        HttpResponseMessage r = await api.Http.GetAsync($"/api/v1/attachments/{id}/content");
+        HttpResponseMessage r = await api.Http.GetAsync($"/api/v1/attachments/{id}/content", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-        Assert.Equal(data, await r.Content.ReadAsByteArrayAsync());
+        Assert.Equal(data, await r.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
         Assert.Equal($"\"{Sha(data)}\"", r.Headers.ETag!.Tag);
         Assert.Contains("filename*=UTF-8''", r.Content.Headers.ContentDisposition!.ToString());
         Assert.Equal("text/plain", r.Content.Headers.ContentType!.MediaType);
         HttpRequestMessage req = new(HttpMethod.Get, $"/api/v1/attachments/{id}/content");
         req.Headers.Range = new RangeHeaderValue(0, 9);
-        HttpResponseMessage part = await api.Http.SendAsync(req);
+        HttpResponseMessage part = await api.Http.SendAsync(req, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.PartialContent, part.StatusCode);
-        Assert.Equal("0123456789", await part.Content.ReadAsStringAsync());
-        Assert.Equal(HttpStatusCode.NotFound, (await api.Http.GetAsync($"/api/v1/attachments/{Guid.NewGuid()}/content")).StatusCode);
+        Assert.Equal("0123456789", await part.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(HttpStatusCode.NotFound, (await api.Http.GetAsync($"/api/v1/attachments/{Guid.NewGuid()}/content", TestContext.Current.CancellationToken)).StatusCode);
     }
 
     [Fact]
@@ -138,19 +138,19 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal(600, e.Long("width"));
         Assert.Equal(400, e.Long("height"));
 
-        HttpResponseMessage t256 = await api.Http.GetAsync($"/api/v1/attachments/{big}/thumb?size=256");
+        HttpResponseMessage t256 = await api.Http.GetAsync($"/api/v1/attachments/{big}/thumb?size=256", TestContext.Current.CancellationToken);
         Assert.Equal("image/jpeg", t256.Content.Headers.ContentType!.MediaType);
-        ImageInfo i256 = Image.Identify(await t256.Content.ReadAsByteArrayAsync());
+        ImageInfo i256 = Image.Identify(await t256.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
         Assert.Equal(256, Math.Max(i256.Width, i256.Height));
         Assert.Equal(171, i256.Height); // aspect ratio kept: 600x400 -> 256x171
-        ImageInfo t1024 = Image.Identify(await api.Http.GetByteArrayAsync($"/api/v1/attachments/{big}/thumb?size=1024"));
+        ImageInfo t1024 = Image.Identify(await api.Http.GetByteArrayAsync($"/api/v1/attachments/{big}/thumb?size=1024", TestContext.Current.CancellationToken));
         Assert.Equal(600, t1024.Width); // never enlarged
-        Assert.Equal(HttpStatusCode.BadRequest, (await api.Http.GetAsync($"/api/v1/attachments/{big}/thumb?size=300")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.Http.GetAsync($"/api/v1/attachments/{big}/thumb?size=300", TestContext.Current.CancellationToken)).StatusCode);
 
         Guid alpha = Guid.NewGuid();
         await Upload(api, alpha, Png(50, 50, alpha: 100, seed: 3), "item", item);
         await Api.EventuallyAsync(async () => (await api.EntityAsync("attachment", alpha))!.Bool("hasThumbnail"), "alpha thumbnail");
-        HttpResponseMessage ta = await api.Http.GetAsync($"/api/v1/attachments/{alpha}/thumb?size=256");
+        HttpResponseMessage ta = await api.Http.GetAsync($"/api/v1/attachments/{alpha}/thumb?size=256", TestContext.Current.CancellationToken);
         Assert.Equal("image/png", ta.Content.Headers.ContentType!.MediaType);
     }
 
@@ -161,7 +161,7 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
         Guid item = await api.NewItemAsync("Документ");
         Guid id = Guid.NewGuid();
         await Upload(api, id, Encoding.UTF8.GetBytes("просто текст"), "item", item, "нотатки.txt", "text/plain");
-        await Task.Delay(1500);
+        await Task.Delay(1500, TestContext.Current.CancellationToken);
         Assert.False((await api.EntityAsync("attachment", id))!.Bool("hasThumbnail"));
         ApiResponse r = await api.SendAsync(HttpMethod.Get, $"/api/v1/attachments/{id}/thumb?size=256");
         Assert.Equal(HttpStatusCode.NotFound, r.Status);
@@ -186,16 +186,16 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
         Assert.True(File.Exists(BlobPath(shared)));
 
         await api.AppliedAsync(Api.Delete("item", a));
-        Assert.Equal(HttpStatusCode.NotFound, (await api.Http.GetAsync($"/api/v1/attachments/{att1}/content")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.Http.GetAsync($"/api/v1/attachments/{att1}/content", TestContext.Current.CancellationToken)).StatusCode);
         Assert.True((await api.ChangeAsync("attachment", att3))!.Bool("deleted"));
         await api.AppliedAsync(Api.Restore("item", a));
-        Assert.Equal(HttpStatusCode.OK, (await api.Http.GetAsync($"/api/v1/attachments/{att1}/content")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.Http.GetAsync($"/api/v1/attachments/{att1}/content", TestContext.Current.CancellationToken)).StatusCode);
 
         await api.AppliedAsync(Api.Delete("item", a));
         Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Delete, $"/api/v1/trash/item/{a}")).Status);
         Assert.True(File.Exists(BlobPath(shared)), "blob still referenced by the other owner");
         Assert.False(File.Exists(BlobPath(unique)), "unreferenced blob must be removed");
-        Assert.Equal(HttpStatusCode.OK, (await api.Http.GetAsync($"/api/v1/attachments/{att2}/content")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.Http.GetAsync($"/api/v1/attachments/{att2}/content", TestContext.Current.CancellationToken)).StatusCode);
 
         await api.AppliedAsync(Api.Delete("item", b));
         await api.SendAsync(HttpMethod.Delete, $"/api/v1/trash/item/{b}");

@@ -25,13 +25,15 @@
 ## Стан
 
 Версія сервера **1.0.0**, контракт **1.0.0**. Реалізовано всі ендпоінти контракту (sync, мутації, пошук, вкладення,
-історія, кошик, імпорт CSV, експорт, бекапи, етикетки, jobs, SSE, OpenAPI). Автоматичні тести (149) проходять проти
-реального PostgreSQL. Не перевірялося в Docker (середовище розробки його не мало) — див. `LIVE_CHECKLIST.md`.
+історія, кошик, імпорт CSV, експорт, бекапи, етикетки, jobs, SSE, OpenAPI). Останній прогін: 148 із 151 тесту пройшли,
+2 мають явний статус `Skipped`, 1 — відоме baseline-падіння performance-порогу пошуку. Сервер успішно запущено в Docker на цільовому
+CPU; подробиці й поточний реєстр версій — у `KNOWLEDGE.md`.
 
 ## Стек
 
-.NET 10 / ASP.NET Core (minimal APIs), PostgreSQL 17 через Npgsql 9 (SQL вручну), QRCoder, SixLabors.ImageSharp,
-власний PDF-записувач із вбудованим Noto Sans, xUnit. Docker (amd64 + arm64), Docker Compose.
+.NET 10 / ASP.NET Core (minimal APIs), PostgreSQL 17 через Npgsql (SQL вручну), QRCoder, тимчасовий ImageSharp,
+власний PDF-записувач із вбудованим Noto Sans, xUnit v3. Docker для linux/amd64, Docker Compose. Точні версії — у
+`KNOWLEDGE.md`.
 
 ## Структура репозиторію
 

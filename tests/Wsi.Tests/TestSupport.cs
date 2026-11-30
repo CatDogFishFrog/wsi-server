@@ -34,7 +34,7 @@ public sealed class TestServer : IAsyncLifetime
     public string ConnectionString => _conn;
     public IServiceProvider Services => _app!.Services;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _admin = Environment.GetEnvironmentVariable("WSI_TEST_PG") ?? "Host=localhost;Port=5432;Username=postgres;Password=postgres";
         _db = "wsi_test_" + Guid.NewGuid().ToString("N")[..12];
@@ -88,7 +88,7 @@ public sealed class TestServer : IAsyncLifetime
         return api;
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (_app is not null)
         {

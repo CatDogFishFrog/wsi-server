@@ -46,7 +46,7 @@ public class StockTests(TestServer server) : IClassFixture<TestServer>
         Assert.NotNull(ops[0]["recordedAt"]);
 
         JsonObject hist = await api.GetOkAsync($"/api/v1/history?entityType=item&entityId={item}");
-        Assert.True(hist.Arr("entries")!.Any(e => ((JsonObject)e!).Str("action") == "stock"));
+        Assert.Contains(hist.Arr("entries")!, e => ((JsonObject)e!).Str("action") == "stock");
     }
 
     [Fact]

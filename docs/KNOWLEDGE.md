@@ -1,8 +1,53 @@
 # База знань розробника
 
+## Реєстр версій
+
+Підтверджено власником `2026-11-30`; це єдине джерело версій для наступних етапів (R-9). Версії пакетів нижче стабільні й
+працюють на .NET 10. `dotnet list Wsi.sln package --vulnerable --include-transitive` завершився успішно: відомих
+вразливостей у п'яти проєктах немає.
+
+| Позиція | Версія | Примітка |
+|---|---:|---|
+| .NET SDK | 10.0.404 | Перевірений на серверному CPU без SSE4/POPCNT; Docker SDK image tag — `10.0`. |
+| .NET / ASP.NET Core runtime | 10.0.15 | За startup-логом сервера; Docker runtime image tag — `10.0`. .NET 11+ заборонений E-2. |
+| PostgreSQL image (server і tests) | 17.6 | `postgres:17.6`. |
+| PostgreSQL test tools (`pg_dump`, `pg_restore`, `psql`) | 17.6 | Перевірено всередині контейнера `postgres:17.6`. |
+| `Npgsql` | 10.0.4 | Прямий пакет `Wsi.Infrastructure`. |
+| `QRCoder` | 1.9.0 | Прямий пакет `Wsi.Infrastructure`. |
+| `SixLabors.ImageSharp` | 4.1.4 | Прямий пакет; тимчасово залишений за явним рішенням власника, видалити на етапі 7. |
+| `Microsoft.Win32.SystemEvents` | 6.0.0 | Транзитивний runtime-пакет. |
+| `System.Drawing.Common` | 6.0.0 | Транзитивний runtime-пакет. |
+| `System.IO.Hashing` | 8.0.0 | Транзитивний runtime-пакет. |
+| `Microsoft.NET.Test.Sdk` | 18.12.0 | Інструмент тестового проєкту. |
+| `xunit.runner.visualstudio` | 4.0.1 | Test runner; `PrivateAssets=all`. |
+| `xunit.v3` | 4.0.3 | Тестовий фреймворк. |
+| Транзитивні test-пакети | `Microsoft.ApplicationInsights` 2.23.0; `Microsoft.Bcl.AsyncInterfaces` 6.0.0; `Microsoft.CodeCoverage` 18.12.0; `Microsoft.Extensions.DependencyInjection.Abstractions` 10.0.0; `Microsoft.Extensions.Logging.Abstractions` 10.0.0; `Microsoft.Testing.Extensions.Telemetry` 2.5.2; `Microsoft.Testing.Extensions.TrxReport.Abstractions` 2.5.2; `Microsoft.Testing.Platform` 2.5.2; `Microsoft.Testing.Platform.MSBuild` 2.5.2; `Microsoft.TestPlatform.ObjectModel` 18.12.0; `Microsoft.TestPlatform.TestHost` 18.12.0; `Microsoft.Win32.Registry` 5.0.0; `System.Security.AccessControl` 6.0.1; `xunit.analyzers` 2.3.0; компоненти `xunit.v3` 4.0.3. | Результат `dotnet list Wsi.sln package --include-transitive`. |
+| PostgreSQL client у runtime image | `postgresql-client-17` | Встановлюється за major-лінією; точний patch пакета ОС і digest образу фіксуються під час DEP-1 на етапі 5. |
+
+Теги `mcr.microsoft.com/dotnet/sdk:10.0` і `mcr.microsoft.com/dotnet/aspnet:10.0` є лініями образів, а не digest-pinned
+ідентифікаторами. Точні digest усіх образів фіксуються за DEP-1 на етапі 5; зафіксовані версії SDK/runtime вище — фактичні
+версії, перевірені на сервері.
+
+Перевірка після оновлення: `dotnet build src/Wsi.Api/Wsi.Api.csproj --no-restore` — успішно; повний прогін — 151 тест,
+148 пройшли, 2 мають явний статус `Skipped`, 1 упав. Пропущено перевірку тексту PDF без host `pdftotext` і тест бекапу без
+host `pg_dump`/`pg_restore`; PostgreSQL-сервер для інтеграційних тестів запускається в Docker окремо від тестового процесу.
+Єдине падіння `SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms` відтворює baseline 0.5.3
+(p95 `104.1 ms`, межа `<100 ms`); нових падінь немає. Повний лог: `docs/test-runs/TEST-RUN-етап-0.txt`.
+
+## Звіт етапу 0
+
+- Версії пакетів і платформних компонентів оновлено та підтверджено власником; NuGet advisory scan — без відомих вразливостей.
+- Застосунок збирається; із 151 тесту 148 пройшли, 2 явно пропущені через відсутні host-tools, 1 — відомий baseline performance failure.
+- Docker-запуск на сервері підтверджено власником: PostgreSQL 17.6 healthy, API на .NET 10.0.15 стартував; Android-клієнт підключився.
+- ImageSharp 4.1.4 тимчасово залишено за рішенням власника; його видалення заплановане на етапі 7.
+- Етап 0 закрито з вузьким owner-approved винятком: два явні `Skipped` через відсутні host-tools відкладені до етапу 4; вони не зараховані як пройдені.
+- S.6 scan: `NotImplemented` у `src/` — чинний код 501; ранніх `return` у тестах немає. Три порожні `catch` лишені лише для cleanup тимчасових тестових ресурсів за вказівкою не змінювати код.
+- Baseline-снапшот acceptance: 150 кейсів, 1 падіння, 2 тихі пропуски (runner відображав нуль `Skipped` до виправлення).
+- Клієнтсько-видимих змін контракту немає; запис у `CONTRACT-CHANGES.md` не потрібен.
+
 ## Як запускати тести
 
-Тести — xUnit. Юніт-тести (`DomainTests`, `SearchTests`, `LifecycleTests.SearchPerformanceTests`, `AttachmentTests.FileStorageTests`)
+Тести — xUnit v3. Юніт-тести (`DomainTests`, `SearchTests`, `LifecycleTests.SearchPerformanceTests`, `AttachmentTests.FileStorageTests`)
 не потребують БД. Інтеграційні піднімають **справжній застосунок у процесі** (Kestrel на вільному порту) проти **справжнього
 PostgreSQL**: кожен клас створює власну базу `wsi_test_…` і видаляє її в кінці.
 
@@ -14,8 +59,7 @@ dotnet test --filter "FullyQualifiedName~SearchVectorTests"            # лиш�
 ```
 
 Без `WSI_TEST_PG` тести використовують `Host=localhost;Port=5432;Username=postgres;Password=postgres`.
-Користувачеві БД потрібне право `CREATE DATABASE`. Тести виконуються послідовно (`DisableTestParallelization`), бо кожен клас тримає власний застосунок і пул з'єднань. Тест бекапу пропускається, якщо в системі немає `pg_dump`; перевірка тексту
-в PDF — якщо немає `pdftotext` (poppler).
+Користувачеві БД потрібне право `CREATE DATABASE`. Тести виконуються послідовно (`DisableTestParallelization`), бо кожен клас тримає власний застосунок і пул з'єднань. Якщо клієнтські інструменти недоступні в PATH саме тестового процесу, xUnit явно показує `Skipped`: тест бекапу вимагає `pg_dump` і `pg_restore`, текстова перевірка PDF — `pdftotext` (Poppler). PostgreSQL-сервер інтеграційних тестів запускається в Docker окремо від цих процесів.
 
 Покриття: Додаток A контракту (11 векторів пошуку) і через HTTP, правила кожної сутності, ідемпотентність, `dependsOn`,
 конфлікти (у т.ч. по ключах характеристик), залишки/проєкти/екземпляри/закупівлі, кошик і каскад, purge і видалення файлів,
@@ -23,14 +67,28 @@ dotnet test --filter "FullyQualifiedName~SearchVectorTests"            # лиш�
 (ідемпотентність, checksum, Range, мініатюри), імпорт (cp1251/`;`, мапінг, помилки рядків), експорт, мітки (PDF і текст
 у ньому), бекап + `pg_restore --list`, епоха/відновлення, зміна пароля, seed один раз, продуктивність пошуку (20 000 предметів).
 
+## Виміри (ПК, Windows 10)
+
+Дата: `2026-11-30`; commit: `7ba5895`; runtime .NET `10.0.15`; PostgreSQL `17.6` у Docker. Кожен сценарій виконано тричі; наведено сирі часи та середнє арифметичне.
+
+| Сценарій | Прогони (мс) | Середнє (мс) | Методика |
+|---|---|---:|---|
+| Старт хоста | 7349.1, 3913.9, 3155.2 | 4806.1 | `TestServer.InitializeAsync`; включає створення тимчасової БД, старт застосунку й seed до готовності. |
+| Паралельні push 8×10 | 2895.2, 1907.9, 1643.1 | 2148.7 | Вісім клієнтів, по 10 послідовних stock-мутацій на кожного; час включає логін клієнтів. |
+| `changes` на 20k записів | 439.0, 509.1, 497.1 | 481.7 | Після додавання 20 000 локацій; повне читання змін через усі сторінки API. |
+| Імпорт 1000 рядків | 31168.2, 27561.3, 26288.8 | 28339.4 | Для кожного прогону завантажено CSV, створено завдання імпорту й виміряно до його успішного завершення. |
+
+## Перевірка платформи сервера
+
+Дата: `2026-11-30`. На сервері Docker Engine 29.5.3 і Compose 5.1.4. Сервер має Intel Core 2 Duo T7700, 3.8 GiB RAM, 216 GB disk і не показує SSE4/SSE4.2/POPCNT у `/proc/cpuinfo`. У контейнері `mcr.microsoft.com/dotnet/sdk:10.0` запущено SDK `10.0.404` і runtime `10.0.15`: `dotnet --info` завершився успішно; `dotnet new console`, restore і `dotnet run` успішно створили й виконали додаток, вивівши `Hello, World!` за 7.869 с після нового запуску. Отже, **.NET 10 на Core 2 Duo T7700 підтверджено**. `.NET 11+` неможливий на мінімальній платформі за обмеженням **E-2** і надалі не застосовується до зміни заліза чи оновлення цього рішення. Для WSI вибрано TCP-порт `8081`; перевірка `ss -ltnH` підтвердила, що він вільний.
+
+Реальний перший запуск в `~/wsi-server` перевірено `2026-11-30`: PostgreSQL 17.6 став `Healthy`, API застосував міграцію `001_init.sql`, створив новий epoch і instance ID, потім заявив `Application started` і слухав `http://[::]:8080`. Початкове падіння API було спричинене власником каталогів `data/files` та `data/backups` як `root:root` при запуску API як UID/GID `1000:1000`; після `chown -R 1000:1000` обидва запустилися. Android-клієнт підтвердився на рівні реального логіну та додавання позиції, повний список перевірок синхронізації й HTTP-healthy залишений у `LIVE_CHECKLIST.md`.
+
 ## Особливості середовища, у якому писали перший реліз
 
-Середовище розробки не мало доступу до NuGet.org та Docker. Тому код **компілювався й тестувався** так: Npgsql 9.0.3, QRCoder 1.6.0
-і ImageSharp 3.1.7 було зібрано з їхніх відкритих вихідників (GitHub) і підключено як локальні DLL, а замість xUnit
-використано мінімальний власний «шим» тих самих атрибутів/асертів. У репозиторії — звичайні `PackageReference`
-(`Npgsql 9.0.3`, `QRCoder 1.6.0`, `SixLabors.ImageSharp 3.1.7`, `xunit 2.9.2`, …). Отже, **перший `dotnet restore` і
-`dotnet test` з реальним NuGet/xUnit треба виконати й переконатися, що все зелене** (див. `LIVE_CHECKLIST.md`). Код тестів
-використовує лише підмножину API `Assert`, сумісну з xUnit 2.9.
+Початковий baseline створювався без NuGet.org і Docker: залежності збиралися локально, а тести запускалися через власний
+xUnit shim. Цей стан замінено реальними NuGet-пакетами, xUnit v3 і PostgreSQL 17; актуальні версії та доказ прогону
+зафіксовані в реєстрі вище й `docs/test-runs/TEST-RUN-етап-0.txt`.
 
 ## Нюанси, які легко зламати
 
@@ -45,9 +103,9 @@ dotnet test --filter "FullyQualifiedName~SearchVectorTests"            # лиш�
   `UUIDv5(NS, "projectLine:<project>:<item>")`, рядки/екземпляри від `purchase.receive` — від `mutationId`. Простір імен — `Ids.Namespace`.
 - **Історія для змін-наслідків:** пишеться для всіх типів, окрім `stockEntry` і `stockOperation`. Конфлікти для оновлення
   визначаються саме за історією, тож нове поле, яке змінює сервер, потрапить у можливі конфлікти.
-- **Пошуковий індекс** будується ліниво: перший пошук після зміни платить за перебудову. На 20 000 предметів (тест
-  `SearchPerformanceTests`, звичайний x86-64 сервер): перша побудова ≈ 0.6–0.9 с, перший запит після однієї зміни ≈ 140 мс,
-  далі в середньому ≈ 20 мс, p95 ≈ 55 мс, максимум ≈ 70 мс. На Raspberry варто перемірити (`LIVE_CHECKLIST.md`).
+- **Пошуковий індекс** будується ліниво: перший пошук після зміни платить за перебудову. На 20 000 предметів baseline
+  (Windows 10, 2026-11-30): індекс 1139 мс, середній запит 36.8 мс, p95 104.1 мс, максимум 107.2 мс; performance-тест
+  не проходить поріг 100 мс. Повторний прогін після оновлень має те саме єдине падіння; серверні заміри заплановані далі.
 - **Природне сортування** (`NaturalComparer`): NFKC + нижній регістр, числа порівнюються як числа, решта — за кодом символа.
 - **Epoch:** файл `FILES_DIR/epoch` (рядок 1 — epoch, рядок 2 — водяний знак ревізії). Видалення файлу гарантує новий epoch.
 - **Docker:** базовий образ задає `ASPNETCORE_HTTP_PORTS=8080`; `WsiHost` поважає зовнішню конфігурацію адрес і слухає порт
@@ -68,8 +126,8 @@ dotnet test --filter "FullyQualifiedName~SearchVectorTests"            # лиш�
 
 ## Технічний борг (відомий, не виправлений)
 
-- Не виконувався `dotnet restore/test` з реальними NuGet-пакетами та xUnit, не збирався Docker-образ (див. `LIVE_CHECKLIST.md`).
-- ImageSharp 3.1.7 закріплено, бо саме його зібрано й протестовано; перед використанням перевірте актуальну 3.1.x (виправлення безпеки).
+- Реальний build/test з NuGet і xUnit v3 виконано; єдине падіння performance-тесту пошуку класифіковане ще в baseline.
+- ImageSharp 4.1.4 тимчасово лишається за рішенням власника; залежність має бути видалена на етапі 7.
 - `RuleHelpers.RequireRefAsync` має зайвий параметр `errors` (завжди кидає виняток); прибрати разом із викликами.
 - Імпорт: кожен рядок — окрема транзакція, а довідники (категорії/місця/теги/одиниці) читаються з БД на кожен рядок; для дуже
   великих деревах місць варто кешувати на час завдання.

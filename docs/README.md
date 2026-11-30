@@ -24,10 +24,14 @@
    - `APP_PASSWORD` — спільний пароль для застосунків (придумайте довгий);
    - `POSTGRES_PASSWORD` — пароль бази даних (будь-який довгий; вводити його ніде не доведеться);
    - `APP_UID` і `APP_GID` — числа вашого користувача на хості: виконайте `id -u` та `id -g`.
-3. Створіть каталоги для даних **від свого користувача** (тоді вони збігаються з `APP_UID`/`APP_GID`):
+3. Створіть каталоги даних і призначте каталогам вкладень і резервних копій UID/GID із `.env`:
    ```bash
    mkdir -p data/postgres data/files data/backups
+   APP_UID=$(sed -n 's/^APP_UID=//p' .env)
+   APP_GID=$(sed -n 's/^APP_GID=//p' .env)
+   sudo chown -R "$APP_UID:$APP_GID" data/files data/backups
    ```
+   Для каталогів PostgreSQL ця зміна власника не потрібна: Docker створює й обслуговує їх у власному контексті.
 4. Запустіть:
    ```bash
    docker compose up -d --build

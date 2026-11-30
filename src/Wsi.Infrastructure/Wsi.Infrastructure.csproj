@@ -3,9 +3,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Npgsql" Version="9.0.3" />
-    <PackageReference Include="QRCoder" Version="1.6.0" />
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.7" />
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" ExcludeAssets="build" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Wsi.Application\Wsi.Application.csproj" />

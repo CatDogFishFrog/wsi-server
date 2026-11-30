@@ -42,7 +42,7 @@ public class TrashTests(TestServer server) : IClassFixture<TestServer>
         await api.AppliedAsync(Api.Restore("item", item));
         Assert.Equal(5m, await api.TotalAsync(item));
         Assert.Equal("3", (await api.EntityAsync("projectLine", lineId))!.Str("assignedQuantity"));
-        Assert.Empty((await api.GetOkAsync("/api/v1/trash")).Arr("entries")!.Cast<JsonObject>().Where(e => e.Str("id") == item.ToString()));
+        Assert.DoesNotContain((await api.GetOkAsync("/api/v1/trash")).Arr("entries")!.Cast<JsonObject>(), e => e.Str("id") == item.ToString());
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class TrashTests(TestServer server) : IClassFixture<TestServer>
         JsonObject change = (await api.ChangeAsync("item", item))!;
         Assert.True(change.Bool("deleted"));
         Assert.Null(change["data"]);
-        Assert.Empty((await api.GetOkAsync("/api/v1/trash")).Arr("entries")!.Cast<JsonObject>().Where(e => e.Str("id") == item.ToString()));
+        Assert.DoesNotContain((await api.GetOkAsync("/api/v1/trash")).Arr("entries")!.Cast<JsonObject>(), e => e.Str("id") == item.ToString());
         JsonObject restore = await api.OneAsync(Api.Restore("item", item));
         Assert.Equal("rejected", restore.Str("status"));
         Assert.Equal(HttpStatusCode.NotFound, (await api.SendAsync(HttpMethod.Delete, $"/api/v1/trash/item/{item}")).Status);
@@ -104,14 +104,14 @@ public class TrashTests(TestServer server) : IClassFixture<TestServer>
         await api.AppliedAsync(Api.Delete("item", item));
         await using (NpgsqlConnection c = new(server.ConnectionString))
         {
-            await c.OpenAsync();
+            await c.OpenAsync(TestContext.Current.CancellationToken);
             await using NpgsqlCommand cmd = new("UPDATE entities SET deleted_at = now() - interval '40 days' WHERE entity_type = 'item' AND id = $1", c);
             cmd.Parameters.Add(new NpgsqlParameter { Value = item });
-            await cmd.ExecuteNonQueryAsync();
+            await cmd.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
-        int purged = await server.Services.GetRequiredService<TrashService>().CleanupAsync(CancellationToken.None);
+        int purged = await server.Services.GetRequiredService<TrashService>().CleanupAsync(TestContext.Current.CancellationToken);
         Assert.True(purged >= 1);
-        Assert.Empty((await api.GetOkAsync("/api/v1/trash")).Arr("entries")!.Cast<JsonObject>().Where(e => e.Str("id") == item.ToString()));
+        Assert.DoesNotContain((await api.GetOkAsync("/api/v1/trash")).Arr("entries")!.Cast<JsonObject>(), e => e.Str("id") == item.ToString());
         Assert.True((await api.ChangeAsync("item", item))!.Bool("deleted"));
     }
 
@@ -164,7 +164,7 @@ public class SyncTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal(revs.OrderBy(x => x).ToList(), revs);
         Assert.Equal(revs.Count, revs.Distinct().Count());
         JsonObject last = await api.GetOkAsync($"/api/v1/sync/changes?since={revs.Max()}");
-        Assert.Equal(0, last.Arr("changes")!.Count);
+        Assert.Empty(last.Arr("changes")!);
         Assert.Equal(revs.Max(), last.Long("nextRev"));
     }
 

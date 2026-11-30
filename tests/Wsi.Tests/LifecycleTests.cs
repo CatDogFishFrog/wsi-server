@@ -62,7 +62,7 @@ public class RestartTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal("enum", chip.Str("dataType"));
         Assert.True(chip.Bool("isKey"));
         Assert.Contains("ESP32-C3", chip.Arr("options")!.Cast<JsonObject>().Select(o => o.Str("label")!).ToList());
-        Assert.True(defs.Any(d => d.GuidOf("categoryId") == parent.GuidOf("id") && d.Str("name") == "Логіка (напруга)"));
+        Assert.Contains(defs, d => d.GuidOf("categoryId") == parent.GuidOf("id") && d.Str("name") == "Логіка (напруга)");
     }
 }
 
@@ -102,7 +102,7 @@ public class ConvergenceTests(TestServer server) : IClassFixture<TestServer>
                 locsA.Add(await a.NewLocationAsync("A-" + i));
                 await a.UpdateOkAsync("item", shared, JsonX.Parse($"{{\"manufacturer\":\"A{i}\"}}"));
             }
-        });
+        }, TestContext.Current.CancellationToken);
         Task workB = Task.Run(async () =>
         {
             for (int i = 0; i < 15; i++)
@@ -110,13 +110,13 @@ public class ConvergenceTests(TestServer server) : IClassFixture<TestServer>
                 locsB.Add(await b.NewLocationAsync("B-" + i));
                 await b.UpdateOkAsync("item", shared, JsonX.Parse($"{{\"mpn\":\"B{i}\"}}"));
             }
-        });
+        }, TestContext.Current.CancellationToken);
         await Task.WhenAll(workA, workB);
         List<JsonObject> fromA = await a.ChangesAsync();
         List<JsonObject> fromB = await b.ChangesAsync();
         Assert.Equal(fromA.Select(c => c.ToJsonString()).ToList(), fromB.Select(c => c.ToJsonString()).ToList());
         HashSet<string> live = fromA.Where(c => c.Str("entityType") == "location" && !c.Bool("deleted")).Select(c => c.Str("id")!).ToHashSet();
-        foreach (Guid id in locsA.Concat(locsB)) Assert.True(live.Contains(id.ToString()));
+        foreach (Guid id in locsA.Concat(locsB)) Assert.Contains(id.ToString(), live);
         JsonObject item = (await a.EntityAsync("item", shared))!;
         Assert.Equal("A14", item.Str("manufacturer"));
         Assert.Equal("B14", item.Str("mpn"));

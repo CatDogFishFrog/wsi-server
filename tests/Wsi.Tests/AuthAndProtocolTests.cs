@@ -14,7 +14,7 @@ public class AuthAndProtocolTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal(HttpStatusCode.OK, (await anon.SendAsync(HttpMethod.Get, "/healthz")).Status);
         JsonNode meta = (await anon.SendAsync(HttpMethod.Get, "/api/v1/meta")).Body!;
         Assert.Equal("1.0.0", meta["contractVersion"]!.GetValue<string>());
-        Assert.Equal(true, meta["authRequired"]!.GetValue<bool>());
+        Assert.True(meta["authRequired"]!.GetValue<bool>());
         Assert.True(Guid.TryParse(meta["instanceId"]!.GetValue<string>(), out _));
         Assert.True(Guid.TryParse(meta["epoch"]!.GetValue<string>(), out _));
         JsonNode openapi = (await anon.SendAsync(HttpMethod.Get, "/openapi/v1.json")).Body!;
@@ -73,12 +73,13 @@ public class AuthAndProtocolTests(TestServer server) : IClassFixture<TestServer>
         HttpClientHandler handler = new() { AutomaticDecompression = DecompressionMethods.None };
         using HttpClient http = new(handler) { BaseAddress = new Uri(server.BaseUrl) };
         HttpResponseMessage login = await new HttpClient().PostAsync(server.BaseUrl + "/api/v1/auth/login",
-            new StringContent($"{{\"password\":\"{TestServer.Password}\"}}", System.Text.Encoding.UTF8, "application/json"));
-        string token = JsonNode.Parse(await login.Content.ReadAsStringAsync())!["token"]!.GetValue<string>();
+            new StringContent($"{{\"password\":\"{TestServer.Password}\"}}", System.Text.Encoding.UTF8, "application/json"),
+            TestContext.Current.CancellationToken);
+        string token = JsonNode.Parse(await login.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!["token"]!.GetValue<string>();
         HttpRequestMessage req = new(HttpMethod.Get, "/api/v1/sync/changes?since=0&limit=50");
         req.Headers.Add("Authorization", "Bearer " + token);
         req.Headers.Add("Accept-Encoding", "gzip");
-        HttpResponseMessage resp = await http.SendAsync(req);
+        HttpResponseMessage resp = await http.SendAsync(req, TestContext.Current.CancellationToken);
         Assert.Contains("gzip", string.Join(",", resp.Content.Headers.ContentEncoding));
     }
 
@@ -86,7 +87,7 @@ public class AuthAndProtocolTests(TestServer server) : IClassFixture<TestServer>
     public async Task Responses_do_not_escape_cyrillic()
     {
         Api api = await server.LoginAsync();
-        string raw = await api.Http.GetStringAsync("/api/v1/sync/changes?since=0&limit=3");
+        string raw = await api.Http.GetStringAsync("/api/v1/sync/changes?since=0&limit=3", TestContext.Current.CancellationToken);
         Assert.Contains("Опір", raw);
     }
 
