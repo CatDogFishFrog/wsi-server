@@ -8,7 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Npgsql" />
     <PackageReference Include="QRCoder" />
-    <PackageReference Include="SixLabors.ImageSharp" ExcludeAssets="build" />
+    <PackageReference Include="SixLabors.ImageSharp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Wsi.Application\Wsi.Application.csproj" />
