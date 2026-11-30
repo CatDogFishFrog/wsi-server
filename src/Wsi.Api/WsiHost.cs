@@ -67,7 +67,7 @@ public static class WsiHost
         });
         builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 
-        int port = int.TryParse(cfg["PORT"], out int p) ? p : 8080;
+        int port = int.TryParse(cfg["PORT"], out int p) ? p : 9992;
         string? certPath = cfg["TLS_CERT_PATH"];
         string? keyPath = cfg["TLS_KEY_PATH"];
         builder.WebHost.ConfigureKestrel(k =>
@@ -134,7 +134,7 @@ public static class WsiHost
     {
         try
         {
-            string port = Environment.GetEnvironmentVariable("PORT") ?? "8080";
+            string port = Environment.GetEnvironmentVariable("PORT") ?? "9992";
             string scheme = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TLS_CERT_PATH")) ? "http" : "https";
             HttpClientHandler handler = new() { ServerCertificateCustomValidationCallback = (_, _, _, _) => true };
             using HttpClient c = new(handler) { Timeout = TimeSpan.FromSeconds(4) };

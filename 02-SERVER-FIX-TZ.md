@@ -355,7 +355,7 @@ ARM/multi-arch (E-1); CORS; облік входу за `X-Forwarded-For`; екр
 | `POSTGRES_PASSWORD` | — | обов'язкова (у compose) | пароль БД |
 | `POSTGRES_USER`, `POSTGRES_DB` | `wsi` | непорожні | |
 | `DB_HOST`, `DB_PORT` | `db`/`5432` | порт 1–65535 | |
-| `HTTP_PORT` | `8080` | 1–65535 | порт на хості |
+| `HTTP_PORT` | `9992` | 1–65535 | порт сервера для підключення клієнтів |
 | `TZ` | `Europe/Kyiv` | має існувати в системі | часовий пояс розкладу; у БД — UTC |
 | `DEFAULT_CURRENCY` | `UAH` | `^[A-Z]{3}$` | валюта в `/meta` |
 | `TRASH_RETENTION_DAYS` | `30` | ціле 1–3650 | |

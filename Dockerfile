@@ -27,13 +27,13 @@ RUN set -eux; \
 WORKDIR /app
 COPY --from=build /app .
 
-ENV PORT=8080 \
-    ASPNETCORE_HTTP_PORTS=8080 \
+ENV PORT=9992 \
+    ASPNETCORE_HTTP_PORTS=9992 \
     FILES_DIR=/data/files \
     BACKUPS_DIR=/data/backups
 
 # The unprivileged user comes from the base image; compose overrides it with APP_UID:APP_GID to match the bind mounts.
 USER $APP_UID
-EXPOSE 8080
+EXPOSE 9992
 HEALTHCHECK --interval=30s --timeout=6s --start-period=40s --retries=3 CMD ["dotnet", "Wsi.Api.dll", "--healthcheck"]
 ENTRYPOINT ["dotnet", "Wsi.Api.dll"]

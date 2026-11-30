@@ -24,6 +24,7 @@
    - `APP_PASSWORD` — спільний пароль для застосунків (придумайте довгий);
    - `POSTGRES_PASSWORD` — пароль бази даних (будь-який довгий; вводити його ніде не доведеться);
    - `APP_UID` і `APP_GID` — числа вашого користувача на хості: виконайте `id -u` та `id -g`.
+   - Порт сервера для підключення клієнтів: `HTTP_PORT=9992`.
 3. Створіть каталоги даних і призначте каталогам вкладень і резервних копій UID/GID із `.env`:
    ```bash
    mkdir -p data/postgres data/files data/backups
@@ -41,14 +42,14 @@
 5. Перевірте, що все працює:
    ```bash
    docker compose ps                      # обидва сервіси мають бути running/healthy
-   curl http://localhost:8080/healthz     # {"status":"ok"}
+   curl http://localhost:9992/healthz     # {"status":"ok"}
    ```
 
 ### Підключення застосунків
 
-У застосунку вкажіть адресу `http://<адреса-сервера>:8080` і пароль з `.env` (`APP_PASSWORD`).
+У застосунку вкажіть адресу `http://<адреса-сервера>:9992` і пароль з `.env` (`APP_PASSWORD`).
 Адресу сервера в мережі покаже команда `hostname -I`. Якщо на сервері працює брандмауер, відкрийте порт `HTTP_PORT`
-(за замовчуванням 8080) лише для домашньої мережі.
+лише для домашньої мережі.
 
 > Не відкривайте порт сервера в інтернет. Сервер розрахований на довірену локальну мережу.
 
@@ -60,7 +61,7 @@
 | `POSTGRES_PASSWORD` | — (обов'язкова) | Пароль бази даних (лише для внутрішньої мережі Docker). |
 | `POSTGRES_USER`, `POSTGRES_DB` | `wsi` | Ім'я користувача й бази. Змінюйте лише до першого запуску. |
 | `APP_UID`, `APP_GID` | `1000` | Користувач хоста, від імені якого працює сервер (власник `data/files`, `data/backups`). |
-| `HTTP_PORT` | `8080` | Порт сервера на хості. |
+| `HTTP_PORT` | `9992` | Порт сервера для підключення клієнтів. |
 | `TLS_CERT_PATH`, `TLS_KEY_PATH` | порожньо | Необов'язково: HTTPS (PEM-файли в контейнері; див. закоментований том `./data/tls` у `compose.yaml`). |
 | `TZ` | `Europe/Kyiv` | Часовий пояс розкладу бекапів і журналів. У базі час зберігається в UTC. |
 | `DEFAULT_CURRENCY` | `UAH` | Валюта за замовчуванням для застосунків. |
@@ -97,9 +98,9 @@
 **Вручну:** запустіть із застосунку (якщо в ньому є така функція) або командою (підставте свій пароль):
 
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/login \
+TOKEN=$(curl -s -X POST http://localhost:9992/api/v1/auth/login \
   -H 'Content-Type: application/json' -d '{"password":"ВАШ_ПАРОЛЬ"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
-curl -X POST http://localhost:8080/api/v1/backups -H "Authorization: Bearer $TOKEN"
+curl -X POST http://localhost:9992/api/v1/backups -H "Authorization: Bearer $TOKEN"
 ```
 
 Копії, створені вручну, автоматично не видаляються.
@@ -123,7 +124,7 @@ rsync -a data/files/   user@nas:/backups/wsi/files/
 1. Зробіть ручний бекап (див. вище) і скопіюйте `data/backups` та `data/files` у безпечне місце.
 2. Замініть файли проєкту новою версією (залишивши `.env` і `data/`).
 3. Запустіть: `docker compose up -d --build`. Зміни схеми бази застосовуються автоматично при старті.
-4. Перевірте: `curl http://localhost:8080/api/v1/meta` (поле `serverVersion`) і `docker compose logs api`.
+4. Перевірте: `curl http://localhost:9992/api/v1/meta` (поле `serverVersion`) і `docker compose logs api`.
 
 Історія змін — [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -157,6 +158,6 @@ docker compose logs -f db         # журнал PostgreSQL
 
 ## Технічна інформація
 
-- Версія Server API: 1.0.0. Опис ендпоінтів генерується автоматично: `http://<сервер>:8080/openapi/v1.json` (потребує токена `Authorization: Bearer`).
+- Версія Server API: 1.0.0. Опис ендпоінтів генерується автоматично: `http://<сервер>:9992/openapi/v1.json` (потребує токена `Authorization: Bearer`).
 - Перевірка стану: `GET /healthz`. Метадані сервера: `GET /api/v1/meta`.
 - Ліцензії сторонніх компонентів: `THIRD-PARTY-NOTICES.md`.

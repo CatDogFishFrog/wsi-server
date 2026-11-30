@@ -49,7 +49,7 @@ services:
       TLS_CERT_PATH: ${TLS_CERT_PATH:-}
       TLS_KEY_PATH: ${TLS_KEY_PATH:-}
     ports:
-      - "${HTTP_PORT:-8080}:8080"
+      - "${HTTP_PORT:-9992}:9992"
     volumes:
       - ./data/files:/data/files
       - ./data/backups:/data/backups

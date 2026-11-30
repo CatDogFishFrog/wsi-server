@@ -89,7 +89,7 @@ docker compose logs api | grep -i "restored"
 ## Перевірка після відновлення
 
 ```bash
-curl http://localhost:8080/api/v1/meta                 # epoch має відрізнятися від попереднього
+curl http://localhost:9992/api/v1/meta                 # epoch має відрізнятися від попереднього
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT entity_type, count(*) FROM entities WHERE NOT deleted GROUP BY 1 ORDER BY 1"'
 ```
 
