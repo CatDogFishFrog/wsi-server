@@ -12,7 +12,7 @@
 Інтеграційні тести піднімають справжній застосунок у процесі (Kestrel на вільному порту) проти справжнього PostgreSQL; кожен клас створює власну базу `wsi_test_…` і видаляє її в кінці. Користувачеві БД потрібне право `CREATE DATABASE`. Юніт-тести (`DomainTests`, `SearchTests`, `SearchPerformanceTests`, `FileStorageTests`) БД не потребують.
 
 ```bash
-docker compose -f tests/compose.tests.yaml up -d      # PostgreSQL 17.6 на 127.0.0.1:55432
+docker compose -f tests/compose.tests.yaml up -d      # PostgreSQL 17.6 на 127.0.0.1:55433
 ```
 
 ## Змінні середовища тестів
@@ -22,19 +22,19 @@ docker compose -f tests/compose.tests.yaml up -d      # PostgreSQL 17.6 на 127
 | `WSI_TEST_PG` | Рядок підключення адміністратора БД для тестів | `Host=localhost;Port=5432;Username=postgres;Password=postgres` |
 | `PG_DUMP_PATH` | Шлях до `pg_dump`, який викликає застосунок (бекап) | `pg_dump` із `PATH` |
 
-Для `tests/compose.tests.yaml`: `WSI_TEST_PG="Host=localhost;Port=55432;Username=postgres;Password=postgres"`.
+Для `tests/compose.tests.yaml`: `WSI_TEST_PG="Host=localhost;Port=55433;Username=postgres;Password=postgres"`.
 
 ## Запуск тестів
 
 Консоль:
 
 ```bash
-export WSI_TEST_PG="Host=localhost;Port=55432;Username=postgres;Password=postgres"
+export WSI_TEST_PG="Host=localhost;Port=55433;Username=postgres;Password=postgres"
 dotnet test                                                      # усі тести
 dotnet test --filter "FullyQualifiedName~SearchVectorTests"      # окремий клас
 ```
 
-Rider запускає тести з іншим набором змінних середовища, ніж консоль: `WSI_TEST_PG` треба задати **окремо** в налаштуваннях запуску тестів Rider (Unit Testing). Тести виконуються послідовно (`DisableTestParallelization`): кожен клас тримає власний застосунок і пул з'єднань. Якщо тести не стартують через `Npgsql`, перевірте порт `55432` і `WSI_TEST_PG`.
+Rider запускає тести з іншим набором змінних середовища, ніж консоль: `WSI_TEST_PG` треба задати **окремо** в налаштуваннях запуску тестів Rider (Unit Testing). Тести виконуються послідовно (`DisableTestParallelization`): кожен клас тримає власний застосунок і пул з'єднань. Якщо тести не стартують через `Npgsql`, перевірте порт `55433` і `WSI_TEST_PG`.
 
 ## Інструменти, потрібні тестам на хості
 
