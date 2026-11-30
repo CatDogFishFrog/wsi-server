@@ -53,21 +53,21 @@ public static class Endpoints
 
     public static void Map(WebApplication app)
     {
-        app.MapGet("/healthz", async (NpgsqlDataSource ds, CancellationToken ct) =>
+        app.MapGet("/healthz", async (HttpContext ctx, NpgsqlDataSource ds, CancellationToken ct) =>
         {
             try
             {
                 await using NpgsqlCommand c = ds.CreateCommand("SELECT 1");
                 await c.ExecuteScalarAsync(ct);
-                return Results.Json(new { status = "ok" });
+                await ctx.Response.WriteAsJsonAsync(new { status = "ok" }, ct);
             }
             catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or IOException)
             {
-                return Results.Json(new { status = "unavailable" }, statusCode: 503);
+                await Problem.WriteAsync(ctx, 503, ErrorCodes.ServiceUnavailable, "Database is unavailable", null);
             }
-        }).Op("Liveness and database check");
+        }).AllowAnonymous().Op("Liveness and database check");
 
-        app.MapGet(V1 + "/meta", (SyncService sync) => J(sync.Meta())).Op("Server metadata");
+        app.MapGet(V1 + "/meta", (SyncService sync) => J(sync.Meta())).AllowAnonymous().Op("Server metadata");
 
         app.MapPost(V1 + "/auth/login", async (HttpContext ctx, IAuthenticator auth, CancellationToken ct) =>
         {
@@ -76,7 +76,7 @@ public static class Endpoints
             string token = await auth.LoginAsync(body.Str("password"), ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 actor.ClientId, actor.DeviceName, ct);
             return J(new JsonObject { ["token"] = token, ["tokenType"] = "Bearer" });
-        }).Op("Log in with the shared password");
+        }).AllowAnonymous().Op("Log in with the shared password");
 
         app.MapPost(V1 + "/auth/logout", async (HttpContext ctx, IAuthenticator auth, CancellationToken ct) =>
         {
@@ -187,6 +187,7 @@ public static class Endpoints
             string ascii = new(name.Select(ch => ch is >= ' ' and < '\u007f' and not '"' and not '\\' ? ch : '_').ToArray());
             ctx.Response.Headers.ContentDisposition = $"inline; filename=\"{ascii}\"; filename*=UTF-8''{Uri.EscapeDataString(name)}";
             ctx.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+            ctx.Response.Headers["Content-Security-Policy"] = "sandbox; default-src 'none'";
             return Results.File(stream, e.Data.Str("mimeType") ?? "application/octet-stream", null, null,
                 new EntityTagHeaderValue($"\"{sha}\""), true);
         }).Op("Download the original file (supports Range)");
@@ -200,6 +201,7 @@ public static class Endpoints
             string? path = e.Data.Bool("hasThumbnail") ? files.ThumbPath(id, size) : null;
             if (path is null) throw new DomainException(ErrorCodes.ThumbnailNotAvailable, "No thumbnail is available");
             ctx.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+            ctx.Response.Headers["Content-Security-Policy"] = "sandbox; default-src 'none'";
             return Results.File(path, path.EndsWith(".png", StringComparison.Ordinal) ? "image/png" : "image/jpeg", null, null,
                 new EntityTagHeaderValue($"\"{e.Data.Str("sha256")}-{size}\""), true);
         }).Op("Download a thumbnail (size=256|1024)");

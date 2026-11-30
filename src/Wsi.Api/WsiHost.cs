@@ -1,9 +1,15 @@
 using System.Globalization;
 using System.Reflection;
 using System.IO.Compression;
+using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
+using System.Text.Encodings.Web;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Wsi.Application;
 using Wsi.Domain;
@@ -49,6 +55,10 @@ public static class WsiHost
         builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
         builder.Services.AddWsi(options, connection);
+        builder.Services.AddAuthentication("Bearer")
+            .AddScheme<AuthenticationSchemeOptions, BearerHandler>("Bearer", null);
+        builder.Services.AddAuthorization(o =>
+            o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
         builder.Services.AddResponseCompression(o =>
         {
             o.EnableForHttps = true;
@@ -75,7 +85,8 @@ public static class WsiHost
         app.UseMiddleware<ErrorMiddleware>();
         app.UseResponseCompression();
         app.UseMiddleware<RequestContextMiddleware>();
-        app.UseMiddleware<AuthMiddleware>();
+        app.UseAuthentication();
+        app.UseAuthorization();
         Endpoints.Map(app);
         app.MapFallback(ctx => Problem.WriteAsync(ctx, 404, ErrorCodes.NotFound, "No such endpoint", null));
         return app;
@@ -148,6 +159,7 @@ public sealed class ErrorMiddleware(RequestDelegate next, ILogger<ErrorMiddlewar
         ErrorCodes.PayloadTooLarge => 413,
         ErrorCodes.ContractUnsupported => 426,
         ErrorCodes.RateLimited => 429,
+        ErrorCodes.ServiceUnavailable => 503,
         ErrorCodes.NotImplemented => 501,
         _ => 500,
     };
@@ -208,6 +220,13 @@ public sealed class RequestContextMiddleware(RequestDelegate next, ILogger<Reque
             string v = ctx.Request.Headers["X-Contract-Version"].ToString();
             if (v.Length > 0)
             {
+                if (!Regex.IsMatch(v, @"\A[0-9]+\.[0-9]+\.[0-9]+\z", RegexOptions.CultureInvariant))
+                {
+                    await Problem.WriteAsync(ctx, 400, ErrorCodes.BadRequest,
+                        "X-Contract-Version must use MAJOR.MINOR.PATCH format", null);
+                    return;
+                }
+
                 string major = v.Split('.')[0];
                 if (major != WsiHost.ServerApiVersion.Split('.')[0])
                 {
@@ -216,6 +235,13 @@ public sealed class RequestContextMiddleware(RequestDelegate next, ILogger<Reque
                         new JsonObject { ["serverContractVersion"] = WsiHost.ServerApiVersion });
                     return;
                 }
+            }
+
+            string clientId = ctx.Request.Headers["X-Client-Id"].ToString();
+            if (clientId.Length > 0 && !Guid.TryParse(clientId, out _))
+            {
+                await Problem.WriteAsync(ctx, 400, ErrorCodes.BadRequest, "X-Client-Id must be a UUID", null);
+                return;
             }
         }
         ctx.Response.OnStarting(() =>
@@ -231,8 +257,16 @@ public sealed class RequestContextMiddleware(RequestDelegate next, ILogger<Reque
         using (log.BeginScope(new Dictionary<string, object?>
                {
                    ["traceId"] = ctx.TraceIdentifier, ["clientId"] = actor.ClientId, ["deviceName"] = actor.DeviceName,
+                   ["clientPlatform"] = SafeClientLogValue(ctx, "X-Client-Platform"),
+                   ["clientVersion"] = SafeClientLogValue(ctx, "X-Client-Version"),
                }))
             await next(ctx);
+    }
+
+    private static string? SafeClientLogValue(HttpContext ctx, string headerName)
+    {
+        string value = ctx.Request.Headers[headerName].ToString();
+        return value.Length == 0 ? null : new string(value.Where(character => !char.IsControl(character)).Take(64).ToArray());
     }
 }
 
@@ -256,24 +290,33 @@ public static class ApiActor
 }
 
 /// <summary>Bearer authentication for everything under /api/v1 except /meta and /auth/login (Server API section 3.3).</summary>
-public sealed class AuthMiddleware(RequestDelegate next)
+public sealed class BearerHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder,
+    IAuthenticator auth)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
-    private static readonly HashSet<string> Public = ["/api/v1/meta", "/api/v1/auth/login", "/openapi/v1.json"];
-
-    public async Task InvokeAsync(HttpContext ctx, IAuthenticator auth)
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        string path = ctx.Request.Path.Value ?? "";
-        if (path.StartsWith("/api/v1/", StringComparison.Ordinal) && !Public.Contains(path.TrimEnd('/')))
-        {
-            string header = ctx.Request.Headers.Authorization.ToString();
-            string token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : "";
-            if (token.Length == 0 || !await auth.ValidateAsync(token, ctx.RequestAborted))
-            {
-                await Problem.WriteAsync(ctx, 401, ErrorCodes.Unauthorized, "Missing or invalid token", null);
-                return;
-            }
-            ctx.Items["token"] = token;
-        }
-        await next(ctx);
+        string header = Request.Headers.Authorization.ToString();
+        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            return AuthenticateResult.NoResult();
+
+        string token = header[7..].Trim();
+        if (token.Length == 0)
+            return AuthenticateResult.NoResult();
+
+        if (!await auth.ValidateAsync(token, Context.RequestAborted))
+            return AuthenticateResult.Fail("Missing or invalid token");
+
+        Context.Items["token"] = token;
+        ClaimsIdentity identity = new([new Claim(ClaimTypes.NameIdentifier, "wsi")], Scheme.Name);
+        ClaimsPrincipal principal = new(identity);
+        AuthenticationTicket ticket = new(principal, Scheme.Name);
+        return AuthenticateResult.Success(ticket);
     }
+
+    protected override Task HandleChallengeAsync(AuthenticationProperties? properties) =>
+        Problem.WriteAsync(Context, 401, ErrorCodes.Unauthorized, "Missing or invalid token", null);
 }

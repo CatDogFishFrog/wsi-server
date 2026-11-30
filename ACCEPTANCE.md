@@ -32,8 +32,9 @@
 
 ## Відкриті пункти, перенесені з baseline (етап 0)
 
-- **Пункти 1 і 5:** підтверджено: PostgreSQL 17.6 і API стартували в Docker, Android-клієнт підключився; не підтверджено: збірка образу з нуля, `HEALTHCHECK`, повнота `.env.example` (див. `LIVE_CHECKLIST.md` A). Пошук: вектори проходять, але `SearchPerformanceTests` дає p95 `104.1 ms` при межі `<100 ms` (середнє `36.8 ms`, максимум `107.2 ms`) — потрібні серверний замір і оптимізація (етапи 14–15). Логи: `docs/test-runs/TEST-RUN-baseline.txt`, `docs/test-runs/TEST-RUN-етап-0.txt`.
+- **Пункти 1 і 5:** підтверджено: PostgreSQL 17.6 і API стартували в Docker, Android-клієнт підключився; не підтверджено: збірка образу з нуля, `HEALTHCHECK`, повнота `.env.example` (див. `LIVE_CHECKLIST.md` A). Пошук: вектори проходять, але `SearchPerformanceTests` дає p95 `104.1 ms` при межі `<100 ms` (середнє `36.8 ms`, максимум `107.2 ms`) — потрібні серверний замір і оптимізація (етапи 14–15). Логи: `docs/test-runs/TEST-RUN-baseline.txt`, `docs/test-runs/TEST-RUN-stage-0.txt`.
 - **Пункт 17:** повний прогін на PostgreSQL 17 виконано 2026-11-30; звіт `docs/test-runs/TEST-RUN-stage-1.txt`: 149 passed, 1 machine-specific performance failure та 2 explicit skipped. Власник прийняв відхилення як non-blocking для етапу 1; вони не приховуються й не називаються успішними тестами.
+- **Повторний прогін етапу 2:** PostgreSQL 17, 2026-11-30, `docs/test-runs/TEST-RUN-stage-2.txt`: 163 passed, 2 explicit skipped (`pdftotext`, `pg_dump` недоступні в PATH процесу Windows), 0 failed. Performance-тест пошуку пройшов. Це не є прогоном без пропусків; для DEV-3/DEV-4 потрібне усунення host-tool залежностей на етапі 4.
 - **Пункт 8:** ImageSharp 4.1.4 лишається тимчасово за рішенням власника; видалення — етап 7. До цього в `Directory.Build.props` стоїть тимчасове `WarningsNotAsErrors=NU1902;NU1903`, яке **прибирається на етапі 7.5**.
 
 ## Baseline-докази, зібрані до плану (для повторення на етапах приймання)
@@ -67,5 +68,5 @@
 | Етикетки (PDF не порожній, кирилиця) | Структурні перевірки `LabelAndBackupTests`, `PdfTests`; вилучення тексту `pdftotext` у прогоні 2026-11-30 має явний статус `Skipped` (host tool відсутній). |
 | Бекап | `LabelAndBackupTests.Manual_backup_…`; у прогоні 2026-11-30 має явний статус `Skipped` (`pg_dump` відсутній у PATH тестового процесу Windows; PostgreSQL лишається в Docker). |
 | Seed рівно один раз | `RestartTests` |
-| Автентифікація: невірний пароль, ліміт, зміна пароля | `AuthAndProtocolTests`, `RateLimitTests`, `PasswordChangeTests` |
+| Автентифікація: secure-by-default, заголовки, секрети в логах, ліміт, зміна пароля | `AuthAndProtocolTests`, `RateLimitTests`, `RateLimitUnitTests`, `PasswordChangeTests` |
 | Паралельні клієнти | `ConvergenceTests`, `SyncTests.Parallel_pushes_…` |

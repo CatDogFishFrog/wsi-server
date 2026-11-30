@@ -51,7 +51,15 @@ public static class ServiceRegistration
         s.AddSingleton<FileImportStore>();
         s.AddSingleton<IImportStore>(p => p.GetRequiredService<FileImportStore>());
         s.AddSingleton<ITokenStore, PgTokenStore>();
-        s.AddSingleton<SharedPasswordAuthenticator>();
+        s.AddSingleton<SharedPasswordAuthenticator>(p =>
+        {
+            ILogger<SharedPasswordAuthenticator> logger = p.GetRequiredService<ILogger<SharedPasswordAuthenticator>>();
+            return new SharedPasswordAuthenticator(
+                p.GetRequiredService<ITokenStore>(),
+                p.GetRequiredService<WsiOptions>(),
+                p.GetRequiredService<IClock>(),
+                capacity => logger.LogWarning("Login rate limiter reached its tracked IP capacity of {Capacity}", capacity));
+        });
         s.AddSingleton<IAuthenticator>(p => p.GetRequiredService<SharedPasswordAuthenticator>());
         s.AddSingleton<IStatusProvider, PgStatusProvider>();
         s.AddSingleton<PgBackupCatalog>();

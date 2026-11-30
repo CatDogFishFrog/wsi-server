@@ -115,6 +115,9 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
         HttpResponseMessage r = await api.Http.GetAsync($"/api/v1/attachments/{id}/content", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         Assert.Equal(data, await r.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("sandbox; default-src 'none'", r.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("nosniff", r.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("max-age=31536000, private, immutable", r.Headers.CacheControl!.ToString());
         Assert.Equal($"\"{Sha(data)}\"", r.Headers.ETag!.Tag);
         Assert.Contains("filename*=UTF-8''", r.Content.Headers.ContentDisposition!.ToString());
         Assert.Equal("text/plain", r.Content.Headers.ContentType!.MediaType);
@@ -140,6 +143,10 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
 
         HttpResponseMessage t256 = await api.Http.GetAsync($"/api/v1/attachments/{big}/thumb?size=256", TestContext.Current.CancellationToken);
         Assert.Equal("image/jpeg", t256.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("sandbox; default-src 'none'", t256.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("nosniff", t256.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("max-age=31536000, private, immutable", t256.Headers.CacheControl!.ToString());
+        Assert.Equal($"\"{e.Str("sha256")}-256\"", t256.Headers.ETag!.Tag);
         ImageInfo i256 = Image.Identify(await t256.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
         Assert.Equal(256, Math.Max(i256.Width, i256.Height));
         Assert.Equal(171, i256.Height); // aspect ratio kept: 600x400 -> 256x171

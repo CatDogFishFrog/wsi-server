@@ -25,12 +25,12 @@
 
 ### Стандартне завершення етапу (S-END) — виконується наприкінці **кожного** етапу
 - [ ] **S.1** `dotnet build` — 0 помилок, **0 нових** попереджень (порівняти з лічильником на початку етапу).
-- [ ] **S.2** Повний `dotnet test` на PostgreSQL 17 — усе виконано, без `Skipped`/тихих пропусків; лог збережено в `docs/test-runs/TEST-RUN-етап-N.txt` (останній лишається, старі видаляються при завершенні етапу 20).
+- [ ] **S.2** Повний `dotnet test` на PostgreSQL 17 — усе виконано, без `Skipped`/тихих пропусків; лог збережено в `docs/test-runs/TEST-RUN-stage-N.txt` (останній лишається, старі видаляються при завершенні stage 20).
 - [ ] **S.3** Оновлено `LIVE_CHECKLIST.md`: нові пункти, які можна перевірити лише на сервері; виконані на сервері — відмічено датою.
 - [ ] **S.4** Оновлено `docs/CHANGELOG.md` (секція `Unreleased`), `docs/KNOWLEDGE.md` (нюанси/виміри), `docs/CONTRACT-CHANGES.md` (якщо є видимі клієнтам зміни).
 - [ ] **S.5** `ACCEPTANCE.md`: закриті цим етапом пункти позначено з посиланням на доказ.
 - [ ] **S.6** Скан R-0 по змінених файлах: `grep -rniE "TODO|HACK|FIXME|NotImplemented|stub|fake|mock|temporary" src/` — кожне знайдене або обґрунтоване, або видалене; у `tests/` — немає `return;` на початку тесту й порожніх `catch`.
-- [ ] **S.7** `git commit` (атомарні коміти `etap N: …`) і тег `etap-N-done`.
+- [ ] **S.7** `git commit` (атомарні коміти `stage N: …`) і тег `stage-N-done`.
 - [ ] **S.8** Звіт етапу (5–10 рядків): що зроблено, докази (команди/тести/виміри), відхилення від плану з причинами, відкриті питання для власника.
 
 ---
@@ -108,7 +108,7 @@
 - [x] **0.8 [DEV][SRV][OWNER] Реєстр версій: найвищі версії, які підтримує сервер, і оновлення пакетів (R-9).** Виконується після 0.7.
   - [x] 0.8.1 Скласти перелік усього, що має версію: SDK і runtime .NET, прямі NuGet-залежності всіх проєктів, образи Docker (SDK, ASP.NET runtime, PostgreSQL), клієнтські інструменти PostgreSQL для тестів. Реєстр: `docs/KNOWLEDGE.md`.
   - [x] 0.8.2 Для кожної позиції визначити **найвищу стабільну версію, яку підтримує сервер**: не pre-release; працює на .NET 10 (не вимагає .NET 11+, E-2); без нативних компонентів, що потребують інструкцій CPU понад наявні на сервері (SSE4/AVX відсутні); без відомих вразливостей (`dotnet list package --vulnerable --include-transitive`). Підтверджені власником версії та сумісність записані в реєстрі; перевірка NuGet advisories не знайшла вразливостей.
-  - [x] 0.8.3 Підняти пакети до цих версій; `dotnet build` і `dotnet test` → `docs/test-runs/TEST-RUN-етап-0.txt`; порівняти з baseline (0.5). Build успішний; 148 тестів пройшли, 2 мають явний статус `Skipped`, 1 упав. Єдине падіння — той самий performance-тест пошуку з baseline 0.5.3 (p95 104.1 мс при межі <100 мс); нових падінь немає. Власник явно затвердив тимчасове оновлення `SixLabors.ImageSharp` до 4.1.4; видалення лишається на етапі 7.
+  - [x] 0.8.3 Підняти пакети до цих версій; `dotnet build` і `dotnet test` → `docs/test-runs/TEST-RUN-stage-0.txt`; порівняти з baseline (0.5). Build успішний; 148 тестів пройшли, 2 мають явний статус `Skipped`, 1 упав. Єдине падіння — той самий performance-тест пошуку з baseline 0.5.3 (p95 104.1 мс при межі <100 мс); нових падінь немає. Власник явно затвердив тимчасове оновлення `SixLabors.ImageSharp` до 4.1.4; видалення лишається на етапі 7.
   - [x] 0.8.4 Реєстр версій записано в `docs/KNOWLEDGE.md`; власник підтвердив обрані найвищі версії повідомленням від 2026-11-30. Підтверджений реєстр — єдине джерело версій для всіх наступних етапів: в інших задачах номери версій не вказуються, як застосувати версію, визначає виконавець.
   - [x] 0.8.5 [SRV] Перевірено, що версії SDK/runtime і PostgreSQL у реєстрі не відрізняються від перевірених у 0.7: SDK 10.0.404, runtime 10.0.15, PostgreSQL 17.6. Повторний CPU/JIT smoke-test не потрібен; реальний запуск після оновлень підтверджено логом власника від 2026-11-30.
 - [x] **0.9 [DOC] Перший `ACCEPTANCE.md`-снапшот:** зафіксовано baseline: 150 тестів, 1 падіння, 2 тихі пропуски; runner початково показував `Skipped: 0`, бо пропуски були ранніми виходами.
@@ -159,7 +159,7 @@
   - [x] S.4 документи етапу синхронізовано: `CHANGELOG.md`, `KNOWLEDGE.md`, `DEVELOPMENT.md`, `ACCEPTANCE.md`.
   - [x] S.5 `ACCEPTANCE.md` оновлено результатами етапу 1.
   - [x] S.6 скан зміни не показує нових порушень R-0.
-  - [ ] S.7 коміт/тег етапу не позначено; `stage-1-done` не встановлювати без підтвердження власником.
+  - [x] S.7 Коміт і тег етапу позначено; існує tag `stage-1-done` на commit `67fb1f1` (`stage 1: record accepted server test results`).
   - [x] S.8 звіт етапу зафіксовано в цьому документі і в `docs/KNOWLEDGE.md`.
 
 ---
@@ -168,40 +168,48 @@
 
 **Мета:** закрити N-1 (автентифікація за метаданими ендпоінта), SEC-2…SEC-6, N-14. Усе за схемою «тест падає → виправлення → тест проходить».
 
-- [ ] **2.1 [TEST] Відтворити N-1 (спершу тест, що падає).**
-  - [ ] 2.1.1 Тест `Auth_cannot_be_bypassed_by_path_case`: без токена `GET /API/v1/status`, `/Api/V1/search/global?q=x`, `/api/V1/jobs/00000000-0000-0000-0000-000000000000` → очікується `401`.
-  - [ ] 2.1.2 Запустити на **старому** коді; зберегти вивід (скільки запитів дало `200/404` замість `401`) у звіті етапу — це доказ вразливості або її спростування. Якщо всі `401` (вразливості немає) — зафіксувати як спростовану гіпотезу; рефакторинг SEC-1 усе одно виконується (secure-by-default), але без позначки «виправлення вразливості».
-- [ ] **2.2 [TEST] Тест-«сторож» усіх ендпоінтів (SEC-1).**
-  - [ ] 2.2.1 Отримати список маршрутів із `EndpointDataSource` (`RouteEndpoint.RoutePattern.RawText`, методи з `HttpMethodMetadata`).
-  - [ ] 2.2.2 Білий список анонімних: `GET /healthz`, `GET /api/v1/meta`, `POST /api/v1/auth/login`. Для **кожного** іншого: запит без токена в 3 варіантах (як є; `UPPER`-регістр сегментів; із завершальним `/`) → `401` + `application/problem+json` + `code=unauthorized`. Параметри шляху підставляти валідними заглушками (UUID, `item`).
-  - [ ] 2.2.3 Перевірка повноти: кількість маршрутів `/api/v1/*` + `/openapi/*` у тесті дорівнює 25 мінус 3 публічні (22) — тест падає, якщо додано ендпоінт без явного рішення «публічний чи ні».
-- [ ] **2.3 [DEV] Реалізація SEC-1: secure-by-default.**
-  - [ ] 2.3.1 `AddAuthentication("Bearer").AddScheme<…, BearerHandler>`: читає `Authorization: Bearer <token>`, викликає `IAuthenticator.ValidateAsync`, на успіх створює `ClaimsPrincipal` і кладе токен у `HttpContext.Items["token"]` (потрібен `logout`); на відсутній/недійсний — `NoResult`/`Fail`.
-  - [ ] 2.3.2 `HandleChallengeAsync` пише `401` `Problem` (`unauthorized`) у форматі Server API (не порожнє тіло, не `WWW-Authenticate`-redirect). `HandleForbiddenAsync` не використовується (ролей немає).
-  - [ ] 2.3.3 `AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())`; `.AllowAnonymous()` на трьох публічних ендпоінтах.
-  - [ ] 2.3.4 Порядок конвеєра: `ErrorMiddleware → RequestContext → UseAuthentication → UseAuthorization → ендпоінти`. Видалити `AuthMiddleware` і його білий список за шляхом.
-  - [ ] 2.3.5 Перевірити, що `MapFallback` (404) для невідомих шляхів під fallback-політикою дає `401` без токена і `404 not_found` з токеном (тест 2.2 доповнити).
-  - [ ] 2.3.6 `POST /auth/logout` отримує токен із `Items` (не з повторного розбору заголовка).
-  - [ ] 2.3.7 SSE (`/sync/stream`) працює під тією самою політикою; тест `Stream_requires_auth_and_emits_rev` (існуючий) проходить.
-  - [ ] 2.3.8 Прогнати 2.1 і 2.2 → зелені; зберегти вивід «було/стало».
-- [ ] **2.4 [TEST][DEV] SEC-2: `/openapi/v1.json` вимагає Bearer.** Оновити існуючий тест публічних ендпоінтів (`Health_meta_and_openapi_are_public` → `Health_and_meta_are_public`; openapi без токена → `401`, з токеном → `200`). Запис `CC-23`.
-- [ ] **2.5 [TEST][DEV] SEC-3: `/healthz` при недоступній БД.**
-  - [ ] 2.5.1 Додати `ErrorCodes.ServiceUnavailable = "service_unavailable"` і `503` у `StatusFor`.
-  - [ ] 2.5.2 Хендлер `/healthz` пише через спільний `Problem.WriteAsync` (а не `Results.StatusCode(503)`). Успіх — `200 {"status":"ok"}` як раніше.
-  - [ ] 2.5.3 Тест (окремий клас із **власним** хостом/БД, щоб не зачепити інші): через адмін-з'єднання `ALTER DATABASE <db> WITH ALLOW_CONNECTIONS false` + `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='<db>'` → `/healthz` дає `503`, `Content-Type: application/problem+json`, `code=service_unavailable`; потім `ALLOW_CONNECTIONS true` → знову `200` (дозволити пулу відновитись, до 5 с). Запис `CC-22`.
-- [ ] **2.6 [TEST][DEV] SEC-4 / N-14: заголовки клієнта.**
-  - [ ] 2.6.1 У `RequestContextMiddleware`: `X-Contract-Version` присутній → має відповідати `^\d+\.\d+\.\d+$`, інакше `400 bad_request` (`message` пояснює формат); мажор ≠ 1 → `426` (як є, перевірити, що `serverContractVersion` у `details`); відсутній → ок.
-  - [ ] 2.6.2 `X-Client-Id` присутній → UUID, інакше `400 bad_request`.
-  - [ ] 2.6.3 `X-Client-Platform`, `X-Client-Version` — у `ILogger.BeginScope` разом із `clientId`, `deviceName`, `traceId` (довжину обрізати до 64 символів, керуючі символи видалити — захист від log injection).
-  - [ ] 2.6.4 Тести: валідні/невалідні значення; `GET /healthz` не вимагає жодного заголовка (як було). Запис `CC-24`.
-- [ ] **2.7 [TEST][DEV] SEC-5: CSP на вмісті вкладень.** Відповіді `GET /attachments/{id}/content` і `/thumb` додатково мають `Content-Security-Policy: sandbox; default-src 'none'`; решта заголовків (`nosniff`, `Cache-Control`, `ETag`) без змін; тест.
-- [ ] **2.8 [TEST][DEV] SEC-6: обмежувач спроб логіну.**
-  - [ ] 2.8.1 Абстракція часу (`TimeProvider`) у `LoginRateLimiter`/`AuthService` (якщо ще немає) — для детермінованих тестів.
-  - [ ] 2.8.2 Чистка: при кожному зверненні видаляти записи, у яких усі спроби старші за вікно; верхня межа розміру словника (наприклад 10 000 IP) з логом при досягненні — **без** тихого відкидання нових (при переповненні чистка агресивніша, не вимкнення ліміту).
-  - [ ] 2.8.3 Тести: 5 невдалих → 6-та `429` з `Retry-After`; через вікно — знову дозволено; словник не росте безмежно (10 000 унікальних IP з однією спробою → після вікна порожній).
-- [ ] **2.9 [TEST] SEC-8: секрети не в логах.** Перехопити консольний вивід хоста під час сценарію «логін → запит → logout → невдалий логін»; перевірити, що в виводі немає `APP_PASSWORD`, значення токена, заголовка `Authorization`. (Для перехоплення дозволено `Console.SetOut` на час тесту; зміни продукту заради тесту не потрібні.)
-- [ ] **2.10 [DOC]** Заповнити `CC-22`, `CC-23`, `CC-24`; `docs/KNOWLEDGE.md`: «Автентифікація — за метаданими ендпоінта; новий ендпоінт без `AllowAnonymous` захищений автоматично».
+- [x] **2.1 [TEST] Відтворити N-1 (спершу тест, що падає).** Вразливість підтверджена на старому коді: змішаний регістр шляху обходитиме перевірку `AuthMiddleware` для `/API/v1/status`.
+  - [x] 2.1.1 Тест `Auth_cannot_be_bypassed_by_path_case`: без токена перевіряє `GET /API/v1/status`, `/Api/V1/search/global?q=x`, `/api/V1/jobs/00000000-0000-0000-0000-000000000000` → очікується `401`. Доказ: додано в `tests/Wsi.Tests/AuthAndProtocolTests.cs`; тест падає на старому коді.
+  - [x] 2.1.2 Запуск на старому коді зафіксовано 2026-11-30 командою `dotnet test tests/Wsi.Tests/Wsi.Tests.csproj --filter "FullyQualifiedName~Auth_cannot_be_bypassed_by_path_case"`: 1 test failed. Доказ вразливості: `GET /API/v1/status -> 200` замість очікуваного `401`; тіло містить `counts`, `storage`, `latestRev` і `serverTime`. Решта варіантів не перевірялася на старому коді, бо тест припиняється на першому падінні; перевірка всіх трьох буде розширена до реалізації secure-by-default у пункті 2.3.8.
+- [x] **2.2 [TEST] Тест-«сторож» усіх ендпоінтів (SEC-1).**
+  - [x] 2.2.1 Отримати список маршрутів із `EndpointDataSource` (`RouteEndpoint.RoutePattern.RawText`, методи з `HttpMethodMetadata`). Доказ: тест `Api_routes_can_be_enumerated_from_endpoint_metadata` у `tests/Wsi.Tests/AuthAndProtocolTests.cs` отримує реальні маршрути з `server.Services`, фільтрує endpoint-и без HTTP-method metadata і проходить: 1/1.
+  - [x] 2.2.2 Білий список анонімних: `GET /healthz`, `GET /api/v1/meta`, `POST /api/v1/auth/login`. Для **кожного** іншого: запит без токена в 3 варіантах (як є; `UPPER`-регістр сегментів; із завершальним `/`) → `401` + `application/problem+json` + `code=unauthorized`. Параметри шляху підставляти валідними заглушками (UUID, `item`). Доказ: тест `All_protected_routes_reject_missing_auth_in_all_path_forms` додано в `tests/Wsi.Tests/AuthAndProtocolTests.cs`; повторний старий-код запуск 2026-11-30 падає й компактно показує обходи, зокрема `GET /API/V1/STATUS -> 200`, `GET /API/V1/SYNC/STREAM -> timeout`, `GET /OPENAPI/V1.JSON -> 200` замість очікуваних `401`.
+  - [x] 2.2.3 Перевірка повноти: кількість маршрутів `/api/v1/*` + `/openapi/*` у тесті дорівнює 25 мінус 3 публічні (22) — тест падає, якщо додано ендпоінт без явного рішення «публічний чи ні». Доказ: тест `Protected_api_route_count_is_complete` у `tests/Wsi.Tests/AuthAndProtocolTests.cs` враховує `/api/v1/meta` і `/api/v1/auth/login` як публічні, `/openapi/v1.json` — як захищений, і проходить із очікуванням 22: 1/1.
+- [x] **2.3 [DEV] Реалізація SEC-1: secure-by-default.**
+  - [x] 2.3.1 `AddAuthentication("Bearer").AddScheme<…, BearerHandler>`: читає `Authorization: Bearer <token>`, викликає `IAuthenticator.ValidateAsync`, на успіх створює `ClaimsPrincipal` і кладе токен у `HttpContext.Items["token"]` (потрібен `logout`); на відсутній/недійсний — `NoResult`/`Fail`. Доказ: у `src/Wsi.Api/WsiHost.cs` зареєстровано `Bearer` scheme і реалізовано `BearerHandler`; вузький тест `Protected_endpoints_need_a_valid_token` проходить: 1/1.
+  - [x] 2.3.2 `HandleChallengeAsync` пише `401` `Problem` (`unauthorized`) у форматі Server API (не порожнє тіло, не `WWW-Authenticate`-redirect). `HandleForbiddenAsync` не використовується (ролей немає). Доказ: у `BearerHandler` перевизначено `HandleChallengeAsync` через спільний `Problem.WriteAsync`; вузький auth-тест і збірка проходять.
+  - [x] 2.3.3 `AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())`; `.AllowAnonymous()` на трьох публічних ендпоінтах. Доказ: у `WsiHost.cs` зареєстровано fallback policy; у `Endpoints.cs` health/meta/login позначені `AllowAnonymous`; окремі перевірки meta/login проходять 2/2.
+  - [x] 2.3.4 Порядок конвеєра: `ErrorMiddleware → RequestContext → UseAuthentication → UseAuthorization → ендпоінти`. Видалити `AuthMiddleware` і його білий список за шляхом. Доказ: у `WsiHost.cs` pipeline оновлено до `UseAuthentication`/`UseAuthorization`, клас `AuthMiddleware` видалено; перевірки protected status і login/logout проходять 2/2.
+  - [x] 2.3.5 Перевірити, що `MapFallback` (404) для невідомих шляхів під fallback-політикою дає `401` без токена і `404 not_found` з токеном (тест 2.2 доповнити). Доказ: тест `Unknown_route_is_401_without_token_and_404_with_token` проходить 1/1.
+  - [x] 2.3.6 `POST /auth/logout` отримує токен із `Items` (не з повторного розбору заголовка). Доказ: `Endpoints.cs` читає `(string)ctx.Items["token"]`, Bearer handler кладе туди токен, тест login/logout проходить 2/2 у вузькому запуску 2.3.4.
+  - [x] 2.3.7 SSE (`/sync/stream`) працює під тією самою політикою; тест `Stream_requires_auth_and_emits_rev` (існуючий) проходить. Доказ: існуючий тест `Sse_announces_the_latest_revision_after_a_commit` із Bearer-токеном проходить 1/1 і перевіряє `text/event-stream` та повідомлення з latest revision.
+  - [x] 2.3.8 Прогнати 2.1 і 2.2 → зелені; зберегти вивід «було/стало». Доказ: комбінований фільтрований запуск 2026-11-30 для bypass-тесту, enumeration guard, full protected-route guard, completeness count і unknown-route fallback → 5 tests passed, 0 failed. Було: `/API/v1/status` повертав `200`, guard знаходив численні bypass/timeout і OpenAPI `200`; стало: усі 5 перевірок зелені під fallback authentication/authorization.
+- [x] **2.4 [TEST][DEV] SEC-2: `/openapi/v1.json` вимагає Bearer.** Оновити існуючий тест публічних ендпоінтів (`Health_meta_and_openapi_are_public` → `Health_and_meta_are_public`; openapi без токена → `401`, з токеном → `200`). Запис `CC-23`. Доказ: `Health_and_meta_are_public` проходить 1/1; підтверджено анонімні `GET /healthz` і `/api/v1/meta`, `GET /openapi/v1.json` без токена → `401 application/problem+json` із `code=unauthorized`, з Bearer → `200` і тіло документа; `docs/CONTRACT-CHANGES.md` CC-23 заповнено.
+- [x] **2.5 [TEST][DEV] SEC-3: `/healthz` при недоступній БД.**
+  - [x] 2.5.1 Додати `ErrorCodes.ServiceUnavailable = "service_unavailable"` і `503` у `StatusFor`. Доказ: тест `Service_unavailable_maps_to_503` спершу показав `Expected: 503, Actual: 500`; після додавання коду й мапінгу проходить 1/1.
+  - [x] 2.5.2 Хендлер `/healthz` пише через спільний `Problem.WriteAsync` (а не `Results.StatusCode(503)`). Успіх — `200 {"status":"ok"}` як раніше. Доказ: DB-помилка в `Endpoints.cs` передається в `Problem.WriteAsync` із `service_unavailable`; тест `Health_and_meta_are_public` перевіряє здорову відповідь `200` і `status=ok`, проходить 1/1.
+  - [x] 2.5.3 Тест (окремий клас із **власним** хостом/БД, щоб не зачепити інші): через адмін-з'єднання `ALTER DATABASE <db> WITH ALLOW_CONNECTIONS false` + `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='<db>'` → `/healthz` дає `503`, `Content-Type: application/problem+json`, `code=service_unavailable`; потім `ALLOW_CONNECTIONS true` → знову `200` (дозволити пулу відновитись, до 5 с). Запис `CC-22`. Доказ: `HealthDatabaseTests.Health_returns_problem_503_when_database_connections_are_disabled_then_recovers` проходить 1/1; тест має власні хост і БД, перевіряє media type/code та відновлення в межах 5 секунд.
+- [x] **2.6 [TEST][DEV] SEC-4 / N-14: заголовки клієнта.**
+  - [x] 2.6.1 У `RequestContextMiddleware`: `X-Contract-Version` присутній → має відповідати `^\d+\.\d+\.\d+$`, інакше `400 bad_request` (`message` пояснює формат); мажор ≠ 1 → `426` (як є, перевірити, що `serverContractVersion` у `details`); відсутній → ок. Доказ: `Contract_version_requires_three_numeric_components` та `Incompatible_Server_API_major_version_gets_426` проходять 2/2; перевірено malformed `1` → `400`, валідні `1.7.3` і відсутній header → `200`, `2.0.0` → `426` із `serverContractVersion=1.0.0` у body.
+  - [x] 2.6.2 `X-Client-Id` присутній → UUID, інакше `400 bad_request`. Доказ: `Client_id_must_be_uuid_when_present` спершу показав невалідний ID із відповіддю `200`; після перевірки в `RequestContextMiddleware` він повертає `400 bad_request`, коректний UUID проходить; тест 1/1.
+  - [x] 2.6.3 `X-Client-Platform`, `X-Client-Version` — у `ILogger.BeginScope` разом із `clientId`, `deviceName`, `traceId` (довжину обрізати до 64 символів, керуючі символи видалити — захист від log injection). Доказ: `Request_context_logs_sanitized_client_platform_and_version` проходить 1/1; підтверджує всі scope-поля, видалення CR/LF/NUL і обрізання platform/version до 64 символів.
+  - [x] 2.6.4 Тести: валідні/невалідні значення; `GET /healthz` не вимагає жодного заголовка (як було). Запис `CC-24`. Доказ: focused запуск для `Health_and_meta_are_public`, `Incompatible_Server_API_major_version_gets_426`, `Contract_version_requires_three_numeric_components`, `Client_id_must_be_uuid_when_present`, `Request_context_logs_sanitized_client_platform_and_version` → 5 passed, 0 failed; CC-24 заповнено.
+- [x] **2.7 [TEST][DEV] SEC-5: CSP на вмісті вкладень.** Відповіді `GET /attachments/{id}/content` і `/thumb` додатково мають `Content-Security-Policy: sandbox; default-src 'none'`; решта заголовків (`nosniff`, `Cache-Control`, `ETag`) без змін; тест. Доказ: `dotnet test tests/Wsi.Tests/Wsi.Tests.csproj --filter "FullyQualifiedName~Content_is_served_with_etag_disposition_and_ranges|FullyQualifiedName~Thumbnails_are_generated_without_upscaling_and_keep_transparency"` спершу впав на відсутньому CSP для обох маршрутів (2 failed); після зміни пройшов (2 passed, 0 skipped). Тести перевіряють CSP, `nosniff`, Cache-Control і ETag; CC-29 додано.
+- [x] **2.8 [TEST][DEV] SEC-6: обмежувач спроб логіну.** Доказ: `dotnet test tests/Wsi.Tests/Wsi.Tests.csproj --filter "FullyQualifiedName~RateLimit"` → 3 passed, 0 failed, 0 skipped; до виправлення `Login_failure_tracking_is_bounded_and_expires_after_the_window` впав: 10 001-й IP отримав `unauthorized` замість явного `rate_limited`.
+  - [x] 2.8.1 Абстракція часу `IClock` уже була в `SharedPasswordAuthenticator`; `ManualClock` дає детерміновану перевірку вікна без очікування реального часу.
+  - [x] 2.8.2 При кожному вході очищаються застарілі записи; словник обмежено 10 000 IP. Досягнення межі логується; новий невдалий вхід при повному словнику явно отримує `429` з `Retry-After`, не губиться мовчки.
+  - [x] 2.8.3 Тести підтверджують 5 невдалих → 6-й `429` з `Retry-After: 60`, вхід із тим самим IP після 61 с, відмову при 10 001-й активній IP-адресі та очищення всіх застарілих записів після вікна.
+- [x] **2.9 [TEST] SEC-8: секрети не в логах.** Перехопити консольний вивід хоста під час сценарію «логін → запит → logout → невдалий логін»; перевірити, що в виводі немає `APP_PASSWORD`, значення токена, заголовка `Authorization`. (Для перехоплення дозволено `Console.SetOut` на час тесту; зміни продукту заради тесту не потрібні.) Доказ: `dotnet test tests/Wsi.Tests/Wsi.Tests.csproj --filter "FullyQualifiedName~Console_output_does_not_contain_password_token_or_authorization_header"` → 1 passed, 0 failed, 0 skipped; сценарій перевірив статуси login/status/logout/невдалого login і відсутність назви змінної, пароля, токена та заголовка у захопленому stdout.
+- [x] **2.10 [DOC]** Заповнити `CC-22`, `CC-23`, `CC-24`; `docs/KNOWLEDGE.md`: «Автентифікація — за метаданими ендпоінта; новий ендпоінт без `AllowAnonymous` захищений автоматично». Доказ: `docs/CONTRACT-CHANGES.md` містить завершені CC-22 (health 503), CC-23 (OpenAPI Bearer) і CC-24 (клієнтські заголовки); правило secure-by-default додано до `docs/KNOWLEDGE.md`, CC-реєстр оновлено до CC-29.
 - [ ] **S-END.**
+  - [x] S.1 `dotnet build Wsi.sln --no-restore -p:EnforceCodeStyleInBuild=true` після останньої зміни: 0 errors, 0 warnings.
+  - [ ] S.2 Повний прогін PostgreSQL 17 завершився: `docs/test-runs/TEST-RUN-stage-2.txt`, 165 total, 163 passed, 2 skipped, 0 failed. Не зараховано як виконаний: критерій вимагає `Skipped = 0`; причини — відсутні `pdftotext` і `pg_dump` у PATH Windows.
+  - [x] S.3 `LIVE_CHECKLIST.md` оновлено: поведінку спільної TCP-адреси за зворотним проксі залишено як неперевірений на сервері пункт із точним поясненням; `X-Forwarded-For` не враховується.
+  - [x] S.4 Оновлено `docs/CHANGELOG.md` (Unreleased), `docs/KNOWLEDGE.md`, `docs/CONTRACT-CHANGES.md` (CC-29) і документаційні докази в `ACCEPTANCE.md`.
+  - [x] S.5 `ACCEPTANCE.md` доповнено звітом етапу 2 й покриттям auth/rate-limit; критерії, що ще не повністю підтверджені, залишено «немає».
+  - [x] S.6 R-0 scan: у `src/` лише `ErrorCodes.NotImplemented`/501; у змінених тестах немає порожніх `catch` або раннього `return`. Загальний пошук знайшов `return` лише в тілі recovery-тесту та в polling helper, не на початку тесту.
+  - [x] S.7 Коміт і tag створено за прямим дозволом власника: commit `HEAD`, annotated tag `stage-2-done` (`git tag --points-at HEAD`).
+  - [x] S.8 Звіт етапу додано сюди та в `docs/KNOWLEDGE.md`.
 
 **Якщо щось пішло не так:** після переходу на fallback-політику `401` на невідомі маршрути ламає старий тест «невідомий шлях → 404 без токена» → це зміна поведінки, а не помилка: оновити тест (404 лише з токеном) і зафіксувати в `CC-23`.
 
@@ -254,7 +262,7 @@
 - [ ] **4.5 [TEST] PostgreSQL 17 як умова.** У ініціалізації `TestServer`: `SHOW server_version_num` ≥ `170000`, інакше **fail** з поясненням (B-8). Файл `tests/compose.tests.yaml` — образ PostgreSQL 17 (версія — з реєстру, digest — етап 5).
 - [ ] **4.6 [TEST] Скан порожніх перевірок.** `grep -rnE "Assert\.True\(true\)|catch\s*\{\s*\}|catch\s*\(Exception\)\s*\{\s*\}" tests/` і ручний огляд тестів на «успіх без перевірки» (відсутні `Assert` у тесті; перевірка лише на відсутність винятку без обґрунтування). Знайдене виправити/видалити; список — у звіті.
 - [ ] **4.7 [DOC]** `docs/DEVELOPMENT.md`: розділи «Потрібні інструменти для тестів» (PG17 клієнт, змінні), «Як запустити окремий клас», «Що робити, якщо тест падає з "tool not found"»; `ACCEPTANCE.md`: DEV-3…DEV-6 — стан.
-- [ ] **4.8 [TEST] Чистий прогін:** `dotnet test` — усі тести виконано; `Skipped = 0`; лог → `docs/test-runs/TEST-RUN-етап-4.txt`. **Це перший лог, який вважається доказом DEV-3.**
+- [ ] **4.8 [TEST] Чистий прогін:** `dotnet test` — усі тести виконано; `Skipped = 0`; лог → `docs/test-runs/TEST-RUN-stage-4.txt`. **Це перший лог, який вважається доказом DEV-3.**
 - [ ] **S-END.**
 
 ---
@@ -371,7 +379,7 @@
 **Мета:** підготувати модель EF Core, **еквівалентну** чинній схемі, не змінюючи поведінки (EF ще не підключений до `IStore`). Основа — `EF-CORE-MIGRATION.md` (прочитати **повністю**).
 
 - [ ] **8.1 [DEV] Гілка й сторожові тести.**
-  - [ ] 8.1.1 `git switch -c ef-core` (від `etap-7-done`).
+  - [ ] 8.1.1 `git switch -c ef-core` (від `stage-7-done`).
   - [ ] 8.1.2 Таблиця «інваріант DB-3.1…12 → тест, що це перевіряє»; для інваріантів без тесту (імовірно: 3.4 read-your-writes, 3.5 новий об'єкт на кожен `GetAsync`, 3.6 purge не змінює `rev`, 3.9 `Now` у мс, 3.7 порядок «події до коміту / хуки після», 3.8 виняток відкочує) **написати тести проти чинної Npgsql-реалізації** — вони мають проходити зараз і після міграції. Це головна страховка етапів 9–10.
 - [ ] **8.2 [DEV] Пакети.**
   - [ ] 8.2.1 Взяти версії `Microsoft.EntityFrameworkCore`, `Npgsql.EntityFrameworkCore.PostgreSQL`, `Microsoft.EntityFrameworkCore.Design` (`PrivateAssets=all`) з реєстру (R-9; якщо ще немає — визначити за критеріями 0.8.2 і додати). Гілка 11.x заборонена (E-2).
@@ -447,7 +455,7 @@
 - [ ] **10.6 [TEST]** `Model_has_no_pending_changes` зелений; `dotnet ef migrations list` у документації.
 - [ ] **10.7 [DEV→SRV] Перерозгортання.** Збірка образу; передача; `docker compose up -d` **на новій порожній базі** (каталог даних перейменувати, не видаляти без згоди власника); час холодного старту порівняти з 5.6.3 (EF будує модель при старті); `docker stats`; `LIVE_CHECKLIST` розділи A/B перевіряються швидко (старт, бекап).
 - [ ] **10.8 [DOC]** `ARCHITECTURE.md` (шар даних: EF + сирий SQL, чому; схема міграцій), `KNOWLEDGE.md`, `EF-CORE-MIGRATION.md` — позначка «виконано <дата>» (файл видаляється на етапі 19), `CHANGELOG`, `ACCEPTANCE` (DB-1…DB-9).
-- [ ] **S-END.** Тег `etap-10-done`; гілку `ef-core` злити в основну.
+- [ ] **S-END.** Тег `stage-10-done`; гілку `ef-core` злити в основну.
 
 ---
 
@@ -765,7 +773,7 @@
 - [ ] **20.8 [OWNER] Передача.**
   - [ ] 20.8.1 Пакет: джерела (zip/git), образ (digest, спосіб завантаження), `docs/API-CONTRACT.md` + `docs/openapi.v1.json` **для виконавців клієнтів**, `LIVE_CHECKLIST.md` для тестувальників, `docs/README.md`, `docs/RESTORE.md`.
   - [ ] 20.8.2 Власник підтверджує приймання (або повертає з переліком). Після підтвердження — тег `v1.1.0-accepted`.
-- [ ] **S-END** (без S.7 тегу `etap-20-done`: замінено 20.8.2).
+- [ ] **S-END** (без S.7 тегу `stage-20-done`: замінено 20.8.2).
 
 ---
 
