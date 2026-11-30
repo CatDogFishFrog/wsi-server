@@ -13,7 +13,7 @@
 
 ### Додано
 - `.gitattributes` (LF у репозиторії), `.editorconfig`, `global.json`, `Directory.Packages.props` (центральне керування версіями пакетів), `docs/CONTRACT-CHANGES.md`, `docs/archive/README.md`.
-- Підтверджено restore і code-style build етапу 1: 0 errors / 0 warnings. Серверний test run: 149 passed, 1 machine-specific performance failure, 2 explicit skipped; власник прийняв ці відхилення як non-blocking для етапу 1.
+- Підтверджено restore і code-style build етапу 1: 0 errors / 0 warnings.
 - У реєстрі зафіксовано незалежні версії: Api 1.0.2, Application 1.0.2, Infrastructure 1.0.1, Domain 1.0.1, Tests 1.0.2.
 - Тест `Meta_server_version_equals_the_build_version`.
 - Серверний Docker/startup proof 2026-11-30: PostgreSQL 17.6 healthy, `.NET 10.0.15`, build 1.0.2, Server API 1.0.0. Прямий `/api/v1/meta` повернув `serverVersion=1.0.2`, `contractVersion=1.0.0`.
@@ -24,7 +24,7 @@
 - Dockerfile копіює `global.json` і `Directory.Packages.props`.
 - Прибрано невикористану змінну в `WsiHost.HealthCheckAsync`, зайвий параметр `RuleHelpers.RequireRefAsync`, unused IDE0060-параметри у Labels/SearchService/PdfDocument і private IDE0051-helper у TrashSyncTests.
 - Підтверджено CPM-граф до/після і чисту code-style збірку п. 1.3.2/1.4 на локальному .NET 10: усі 5 проєктів успішні, 0 warnings/errors.
-- Документація: `DECISIONS.md` і `PROJECT-AUDIT.md` видалено, стара документація Server API і ТЗ лишаються в `docs/archive/` як історія; `OPEN_QUESTIONS.md` скорочено до питань власника; `ACCEPTANCE.md` переведено на чек-лист ТЗ №2; `docs/DEVELOPMENT.md` — перша версія. `.idea/` вилучено з репозиторію.
+- Документація: `DECISIONS.md` і `PROJECT-AUDIT.md` переміщено в `docs/archive/` (історія, не джерело вимог); стара документація Server API і ТЗ — там само; `OPEN_QUESTIONS.md` скорочено до питань власника; `ACCEPTANCE.md` переведено на чек-лист ТЗ №2; `docs/DEVELOPMENT.md` — перша версія. `.idea/` вилучено з репозиторію.
 
 ## [1.0.1] — 2026-11-30
 
@@ -53,4 +53,4 @@
 - Початкові довідкові дані (14 величин, одиниці виміру, дерево категорій з характеристиками) — один раз.
 - Docker (amd64/arm64), compose, healthcheck, `.env.example`.
 - Документація: README, RESTORE, ARCHITECTURE, KNOWLEDGE, PROJECT; DECISIONS, OPEN_QUESTIONS, ACCEPTANCE, LIVE_CHECKLIST.
-- 149 автоматичних тестів (юніт та інтеграційні).
+- Автоматичні тести (юніт та інтеграційні).
