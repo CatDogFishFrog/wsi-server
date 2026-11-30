@@ -178,16 +178,8 @@ public sealed class MaintenanceService(NpgsqlDataSource ds, IJobQueue jobs, Tras
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        CronExpression? cron = null;
-        try { cron = CronExpression.Parse(options.BackupCron); }
-        catch (FormatException ex) { log.LogError(ex, "BACKUP_CRON '{Cron}' is invalid; scheduled backups are disabled", options.BackupCron); }
-        TimeZoneInfo tz;
-        try { tz = TimeZoneInfo.FindSystemTimeZoneById(options.TimeZone); }
-        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
-        {
-            log.LogWarning("Time zone {Tz} was not found; using UTC for the backup schedule", options.TimeZone);
-            tz = TimeZoneInfo.Utc;
-        }
+        CronExpression cron = CronExpression.Parse(options.BackupCron);
+        TimeZoneInfo tz = TimeZoneResolver.Resolve(options.TimeZone);
         DateTime lastMinute = DateTime.MinValue;
         DateTime lastHousekeeping = DateTime.MinValue;
         while (!ct.IsCancellationRequested)
@@ -196,7 +188,7 @@ public sealed class MaintenanceService(NpgsqlDataSource ds, IJobQueue jobs, Tras
             {
                 DateTime local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz);
                 DateTime minute = new(local.Year, local.Month, local.Day, local.Hour, local.Minute, 0);
-                if (cron is not null && minute != lastMinute && cron.Matches(minute))
+                if (minute != lastMinute && cron.Matches(minute))
                 {
                     lastMinute = minute;
                     await jobs.EnqueueAsync("backup", new JsonObject { ["kind"] = "scheduled" }, ct);

@@ -8,14 +8,28 @@ if (args.Contains("--healthcheck"))
 
 try
 {
+    WebApplicationBuilder startupBuilder = WebApplication.CreateBuilder(args);
+    WsiHost.LoadOptions(startupBuilder.Configuration);
+    try
+    {
+        await WsiHost.WaitForDatabaseAsync(startupBuilder.Configuration, message =>
+            Console.Error.WriteLine("WARN: " + message));
+    }
+    catch (DatabaseUnavailableException ex)
+    {
+        Console.Error.WriteLine("ERROR: " + ex.Message);
+        return 70;
+    }
+
     WebApplication app = WsiHost.Build(args);
     PrintStartupBanner(app);
     await app.RunAsync();
     return 0;
 }
-catch (InvalidOperationException ex) when (ex.Message.Contains("APP_PASSWORD", StringComparison.Ordinal))
+catch (ConfigurationException ex)
 {
-    Console.Error.WriteLine("ERROR: " + ex.Message);
+    foreach (string error in ex.Errors)
+        Console.Error.WriteLine("ERROR: " + error);
     return 78;
 }
 

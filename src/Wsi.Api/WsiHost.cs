@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.IO.Compression;
@@ -67,7 +68,7 @@ public static class WsiHost
         });
         builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 
-        int port = int.TryParse(cfg["PORT"], out int p) ? p : 9992;
+        int port = int.TryParse(cfg["HTTP_PORT"], out int p) ? p : 9992;
         string? certPath = cfg["TLS_CERT_PATH"];
         string? keyPath = cfg["TLS_KEY_PATH"];
         builder.WebHost.ConfigureKestrel(k =>
@@ -94,9 +95,16 @@ public static class WsiHost
 
     public static WsiOptions LoadOptions(IConfiguration cfg)
     {
-        string? password = cfg["APP_PASSWORD"];
-        if (string.IsNullOrWhiteSpace(password))
-            throw new InvalidOperationException("APP_PASSWORD is not set. Set it in the .env file (see .env.example).");
+        Dictionary<string, string?> values = cfg.AsEnumerable()
+            .GroupBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First().Value, StringComparer.OrdinalIgnoreCase);
+        List<string> errors = [.. WsiConfigValidator.Validate(values)];
+        ValidateWritableDirectory(values, "FILES_DIR", "/data/files", errors);
+        ValidateWritableDirectory(values, "BACKUPS_DIR", "/data/backups", errors);
+        if (errors.Count > 0)
+            throw new ConfigurationException(errors);
+
+        string password = cfg["APP_PASSWORD"]!;
         string Get(string key, string def) => string.IsNullOrWhiteSpace(cfg[key]) ? def : cfg[key]!;
         int GetInt(string key, int def) => int.TryParse(cfg[key], out int v) ? v : def;
         return new WsiOptions
@@ -115,12 +123,40 @@ public static class WsiHost
         };
     }
 
+    private static void ValidateWritableDirectory(IReadOnlyDictionary<string, string?> values, string key,
+        string defaultPath, ICollection<string> errors)
+    {
+        string path = values.GetValueOrDefault(key) is { Length: > 0 } configured ? configured : defaultPath;
+        string testPath = string.Empty;
+        try
+        {
+            Directory.CreateDirectory(path);
+            testPath = Path.Combine(path, $".wsi-write-test-{Guid.NewGuid():N}");
+            File.WriteAllText(testPath, "write test");
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or ArgumentException or NotSupportedException)
+        {
+            errors.Add($"{key}='{path}': expected a writable directory; {ex.Message}");
+        }
+        finally
+        {
+            if (testPath.Length > 0)
+            {
+                try { File.Delete(testPath); }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+                {
+                    errors.Add($"{key}='{path}': temporary write test could not be removed; {ex.Message}");
+                }
+            }
+        }
+    }
+
     public static string BuildConnectionString(IConfiguration cfg)
     {
         if (!string.IsNullOrWhiteSpace(cfg["DB_CONNECTION_STRING"])) return cfg["DB_CONNECTION_STRING"]!;
         NpgsqlConnectionStringBuilder b = new()
         {
-            Host = cfg["DB_HOST"] ?? "localhost",
+            Host = cfg["DB_HOST"] ?? "db",
             Port = int.TryParse(cfg["DB_PORT"], out int p) ? p : 5432,
             Database = cfg["POSTGRES_DB"] ?? "wsi",
             Username = cfg["POSTGRES_USER"] ?? "wsi",
@@ -130,11 +166,69 @@ public static class WsiHost
         return b.ConnectionString;
     }
 
+    public static async Task WaitForDatabaseAsync(IConfiguration cfg, Action<string>? onAttempt = null)
+    {
+        Dictionary<string, string?> values = cfg.AsEnumerable()
+            .GroupBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First().Value, StringComparer.OrdinalIgnoreCase);
+        await WaitForDatabaseAsync(values, onAttempt);
+    }
+
+    public static async Task WaitForDatabaseAsync(IReadOnlyDictionary<string, string?> values, Action<string>? onAttempt = null)
+    {
+        string host = values.GetValueOrDefault("DB_HOST") is { Length: > 0 } h ? h : "db";
+        string portText = values.GetValueOrDefault("DB_PORT") is { Length: > 0 } p ? p : "5432";
+        string timeoutText = values.GetValueOrDefault("DB_STARTUP_TIMEOUT_SECONDS") is { Length: > 0 } t ? t : "60";
+        int timeout = int.TryParse(timeoutText, out int parsedTimeout) ? parsedTimeout : 60;
+
+        string connectionString;
+        if (!string.IsNullOrWhiteSpace(values.GetValueOrDefault("DB_CONNECTION_STRING")))
+            connectionString = values["DB_CONNECTION_STRING"]!;
+        else
+        {
+            NpgsqlConnectionStringBuilder builder = new()
+            {
+                Host = host,
+                Port = int.TryParse(portText, out int parsedPort) ? parsedPort : 5432,
+                Database = values.GetValueOrDefault("POSTGRES_DB") is { Length: > 0 } db ? db : "wsi",
+                Username = values.GetValueOrDefault("POSTGRES_USER") is { Length: > 0 } user ? user : "wsi",
+                Password = values.GetValueOrDefault("POSTGRES_PASSWORD") ?? "",
+                Timeout = 2,
+            };
+            connectionString = builder.ConnectionString;
+        }
+
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        Exception? lastException = null;
+        while (stopwatch.Elapsed < TimeSpan.FromSeconds(timeout))
+        {
+            try
+            {
+                await using NpgsqlConnection connection = new(connectionString);
+                await connection.OpenAsync();
+                return;
+            }
+            catch (Exception ex) when (ex is NpgsqlException or TimeoutException)
+            {
+                lastException = ex;
+                int elapsed = (int)Math.Floor(stopwatch.Elapsed.TotalSeconds);
+                onAttempt?.Invoke($"database not reachable at {host}:{portText} after {elapsed} s: {ex.Message}");
+            }
+
+            int remainingMs = (int)Math.Max(0, TimeSpan.FromSeconds(timeout).TotalMilliseconds - stopwatch.ElapsedMilliseconds);
+            if (remainingMs > 0)
+                await Task.Delay(Math.Min(2000, remainingMs));
+        }
+
+        string reason = lastException?.Message.Split('\n')[0] ?? "connection failed";
+        throw new DatabaseUnavailableException($"database not reachable at {host}:{portText} after {timeout} s: {reason}");
+    }
+
     public static async Task<int> HealthCheckAsync()
     {
         try
         {
-            string port = Environment.GetEnvironmentVariable("PORT") ?? "9992";
+            string port = Environment.GetEnvironmentVariable("HTTP_PORT") ?? "9992";
             string scheme = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TLS_CERT_PATH")) ? "http" : "https";
             HttpClientHandler handler = new() { ServerCertificateCustomValidationCallback = (_, _, _, _) => true };
             using HttpClient c = new(handler) { Timeout = TimeSpan.FromSeconds(4) };

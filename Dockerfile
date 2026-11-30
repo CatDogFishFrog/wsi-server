@@ -27,7 +27,7 @@ RUN set -eux; \
 WORKDIR /app
 COPY --from=build /app .
 
-ENV PORT=9992 \
+ENV HTTP_PORT=9992 \
     ASPNETCORE_HTTP_PORTS=9992 \
     FILES_DIR=/data/files \
     BACKUPS_DIR=/data/backups

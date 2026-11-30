@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using System.Net.Sockets;
 using Wsi.Api;
 using Xunit;
 
@@ -22,11 +23,11 @@ public sealed class HealthDatabaseTests : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _admin = Environment.GetEnvironmentVariable("WSI_TEST_PG") ?? "Host=localhost;Port=5432;Username=postgres;Password=postgres";
+        _admin = TestDatabase.AdminConnectionString();
         _database = "wsi_health_test_" + Guid.NewGuid().ToString("N")[..12];
         await using (NpgsqlConnection connection = new(_admin))
         {
-            await connection.OpenAsync();
+            await TestDatabase.OpenAsync(connection);
             await using NpgsqlCommand command = new($"CREATE DATABASE {QuoteIdentifier(_database)}", connection);
             await command.ExecuteNonQueryAsync();
         }
@@ -37,9 +38,10 @@ public sealed class HealthDatabaseTests : IAsyncLifetime
         {
             ["DB_CONNECTION_STRING"] = connectionString,
             ["APP_PASSWORD"] = "health-test-password",
+            ["POSTGRES_PASSWORD"] = "postgres",
             ["FILES_DIR"] = Path.Combine(_directory, "files"),
             ["BACKUPS_DIR"] = Path.Combine(_directory, "backups"),
-            ["PORT"] = "0",
+            ["HTTP_PORT"] = ReserveTcpPort().ToString(),
             ["BACKUP_CRON"] = "0 0 31 2 *",
             ["LOG_LEVEL"] = "Warning",
         });
@@ -110,6 +112,15 @@ public sealed class HealthDatabaseTests : IAsyncLifetime
     }
 
     private static string QuoteIdentifier(string identifier) => new NpgsqlCommandBuilder().QuoteIdentifier(identifier);
+
+    private static int ReserveTcpPort()
+    {
+        TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
 
     public async ValueTask DisposeAsync()
     {

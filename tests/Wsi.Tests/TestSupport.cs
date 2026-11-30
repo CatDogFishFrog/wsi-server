@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -13,6 +14,63 @@ using Xunit;
 using Xunit.Sdk;
 
 namespace Wsi.Tests;
+
+/// <summary>
+/// Resolves the administrator connection string for the integration tests (WSI_TEST_PG) and, when the
+/// database cannot be reached, reports exactly what this test process received (never the password).
+/// </summary>
+public static class TestDatabase
+{
+    public const string EnvName = "WSI_TEST_PG";
+    private const string DefaultConnection = "Host=localhost;Port=5432;Username=postgres;Password=postgres";
+    /// <summary>Reserved for the server database; local tests must never use it.</summary>
+    private const int ReservedServerPort = 55432;
+
+    public static string AdminConnectionString()
+    {
+        string? raw = Environment.GetEnvironmentVariable(EnvName);
+        string admin = string.IsNullOrWhiteSpace(raw) ? DefaultConnection : raw;
+        NpgsqlConnectionStringBuilder builder;
+        try { builder = new NpgsqlConnectionStringBuilder(admin); }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidOperationException($"{EnvName} is not a valid Npgsql connection string. {Describe()}", ex);
+        }
+        if (builder.Port == ReservedServerPort)
+            throw new InvalidOperationException(
+                $"The test process received port {ReservedServerPort}, which is reserved for the server database; local tests use 55433. {Describe()}");
+        return admin;
+    }
+
+    public static async Task OpenAsync(NpgsqlConnection connection)
+    {
+        try { await connection.OpenAsync(); }
+        catch (NpgsqlException ex)
+        {
+            throw new InvalidOperationException(
+                $"Cannot connect to PostgreSQL at {connection.Host}:{connection.Port}. {Describe()}", ex);
+        }
+    }
+
+    private static string Describe()
+    {
+        string? raw = Environment.GetEnvironmentVariable(EnvName);
+        string wsi;
+        if (raw is null) wsi = "<not set>";
+        else
+        {
+            try
+            {
+                NpgsqlConnectionStringBuilder b = new(raw);
+                wsi = $"Host={b.Host};Port={b.Port};Username={b.Username}";
+            }
+            catch (ArgumentException) { wsi = $"<unparsable, {raw.Length} chars, starts with '{raw[..Math.Min(12, raw.Length)]}'>"; }
+        }
+        string other = string.Join(", ", new[] { "PGHOST", "PGPORT", "PGSERVICE", "PGSERVICEFILE", "PGSYSCONFDIR", "PGPASSFILE" }
+            .Select(n => $"{n}={Environment.GetEnvironmentVariable(n) ?? "<not set>"}"));
+        return $"{EnvName} seen by this process: {wsi}. {other}. Process: {Environment.ProcessPath} (pid {Environment.ProcessId}).";
+    }
+}
 
 /// <summary>
 /// Starts the real application in-process against a throw-away PostgreSQL database.
@@ -36,11 +94,11 @@ public sealed class TestServer : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _admin = Environment.GetEnvironmentVariable("WSI_TEST_PG") ?? "Host=localhost;Port=5432;Username=postgres;Password=postgres";
+        _admin = TestDatabase.AdminConnectionString();
         _db = "wsi_test_" + Guid.NewGuid().ToString("N")[..12];
         await using (NpgsqlConnection c = new(_admin))
         {
-            await c.OpenAsync();
+            await TestDatabase.OpenAsync(c);
             await using NpgsqlCommand cmd = new($"CREATE DATABASE {_db}", c);
             await cmd.ExecuteNonQueryAsync();
         }
@@ -53,8 +111,9 @@ public sealed class TestServer : IAsyncLifetime
     {
         _app = WsiHost.Build([], new Dictionary<string, string?>
         {
-            ["DB_CONNECTION_STRING"] = _conn, ["APP_PASSWORD"] = CurrentPassword, ["FILES_DIR"] = FilesDir, ["BACKUPS_DIR"] = BackupsDir,
-            ["PORT"] = "0", ["BACKUP_CRON"] = "0 0 31 2 *", ["LOG_LEVEL"] = "Warning",
+            ["DB_CONNECTION_STRING"] = _conn, ["APP_PASSWORD"] = CurrentPassword, ["POSTGRES_PASSWORD"] = "postgres",
+            ["FILES_DIR"] = FilesDir, ["BACKUPS_DIR"] = BackupsDir,
+            ["HTTP_PORT"] = ReserveTcpPort().ToString(), ["BACKUP_CRON"] = "0 0 31 2 *", ["LOG_LEVEL"] = "Warning",
         });
         await _app.StartAsync();
         string addr = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
@@ -86,6 +145,15 @@ public sealed class TestServer : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, r.Status);
         api.SetToken(r.Body!["token"]!.GetValue<string>());
         return api;
+    }
+
+    private static int ReserveTcpPort()
+    {
+        TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
     }
 
     public async ValueTask DisposeAsync()
