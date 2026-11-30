@@ -1,0 +1,15 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.ttf -text
+*.dump -text
+*.png -text
+*.jpg -text
+*.jpeg -text
+*.heic -text
+*.heif -text
+*.gif -text
+*.webp -text
+*.bmp -text
+*.zip -text

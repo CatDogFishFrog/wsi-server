@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using System.Xml.Linq;
 using Wsi.Domain;
 using Xunit;
 
@@ -20,6 +21,23 @@ public class AuthAndProtocolTests(TestServer server) : IClassFixture<TestServer>
         JsonNode openapi = (await anon.SendAsync(HttpMethod.Get, "/openapi/v1.json")).Body!;
         Assert.NotNull(openapi["paths"]!["/api/v1/sync/push"]);
         Assert.NotNull(openapi["paths"]!["/api/v1/attachments/{id}/content"]);
+    }
+
+    [Fact]
+    public async Task Meta_server_version_equals_the_build_version()
+    {
+        Api anon = new(server.BaseUrl);
+        JsonNode meta = (await anon.SendAsync(HttpMethod.Get, "/api/v1/meta")).Body!;
+        Assert.Equal(BuildVersion(), meta["serverVersion"]!.GetValue<string>());
+    }
+
+    /// <summary>Reads <c>&lt;Version&gt;</c> from Directory.Build.props, the single place where the version is set.</summary>
+    private static string BuildVersion()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Directory.Build.props"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        return XDocument.Load(Path.Combine(dir.FullName, "Directory.Build.props")).Descendants("Version").Single().Value;
     }
 
     [Fact]
@@ -113,7 +131,7 @@ public class AuthAndProtocolTests(TestServer server) : IClassFixture<TestServer>
         ApiResponse missing = await api.SendAsync(HttpMethod.Get, "/api/v1/nothing-here");
         Assert.Equal(HttpStatusCode.NotFound, missing.Status);
         Assert.Equal("not_found", missing.Body!["code"]!.GetValue<string>());
-        Assert.False(missing.Body!.ToJsonString().Contains(" at Wsi."), "no stack traces in error bodies");
+        Assert.DoesNotContain(" at Wsi.", missing.Body!.ToJsonString()); // no stack traces in error bodies
         Assert.NotNull(missing.Body!["traceId"]);
     }
 }

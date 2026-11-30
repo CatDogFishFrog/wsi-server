@@ -16,7 +16,7 @@ public sealed class CategoryRules : EntityRules
             if (parent is not null)
                 await EnsureNoCycleAsync(c, Type, before?.Id ?? Guid.Empty, parent);
         }
-        if (submitted.ContainsKey("defaultUomId")) await RequireRefAsync(c, EntityTypes.Uom, merged, "defaultUomId", errors);
+        if (submitted.ContainsKey("defaultUomId")) await RequireRefAsync(c, EntityTypes.Uom, merged, "defaultUomId");
     }
 
     public override async Task OnDeleteAsync(OpContext c, Entity e, List<Entity> cascade)
@@ -42,12 +42,12 @@ public sealed class AttributeDefRules : EntityRules
 
     public override async Task ValidateAsync(OpContext c, Entity? before, JsonObject merged, JsonObject submitted, Dictionary<string, string> errors)
     {
-        await RequireRefAsync(c, EntityTypes.Category, merged, "categoryId", errors);
+        await RequireRefAsync(c, EntityTypes.Category, merged, "categoryId");
         string? dataType = merged.Str("dataType");
         Guid? dim = merged.GuidOf("dimensionId");
         bool isNumeric = dataType is "number" or "integer";
         if (dim is not null && !isNumeric) errors["dimensionId"] = "only_for_numeric_types";
-        if (dim is not null && isNumeric) await RequireRefAsync(c, EntityTypes.Dimension, merged, "dimensionId", errors);
+        if (dim is not null && isNumeric) await RequireRefAsync(c, EntityTypes.Dimension, merged, "dimensionId");
         Guid? unitId = merged.GuidOf("defaultUnitId");
         if (unitId is not null)
         {
@@ -142,7 +142,7 @@ public sealed class ItemRules : EntityRules
             uom = await c.Tx.GetAsync(EntityTypes.Uom, uomId.Value);
             if (uom is null || !uom.Live) throw MutationException.RefNotFound(EntityTypes.Uom, uomId.Value);
         }
-        if (submitted.ContainsKey("categoryId")) await RequireRefAsync(c, EntityTypes.Category, merged, "categoryId", errors);
+        if (submitted.ContainsKey("categoryId")) await RequireRefAsync(c, EntityTypes.Category, merged, "categoryId");
         if (submitted.ContainsKey("tagIds")) await RequireRefsAsync(c, EntityTypes.Tag, merged.Guids("tagIds"));
         if (submitted.ContainsKey("relatedItemIds"))
         {
@@ -228,8 +228,8 @@ public sealed class InstanceRules : EntityRules
             throw MutationException.Rejected(ErrorCodes.WrongTrackingMode, "Instances exist only for unit-tracked items");
         if (merged.GuidOf("locationId") is not null && merged.GuidOf("projectId") is not null)
             errors["locationId"] = "location_and_project_are_exclusive";
-        if (submitted.ContainsKey("locationId")) await RequireRefAsync(c, EntityTypes.Location, merged, "locationId", errors);
-        if (submitted.ContainsKey("projectId")) await RequireRefAsync(c, EntityTypes.Project, merged, "projectId", errors);
+        if (submitted.ContainsKey("locationId")) await RequireRefAsync(c, EntityTypes.Location, merged, "locationId");
+        if (submitted.ContainsKey("projectId")) await RequireRefAsync(c, EntityTypes.Project, merged, "projectId");
     }
 
     public override async Task AfterSaveAsync(OpContext c, Entity? before, Entity after)
@@ -433,8 +433,8 @@ public sealed class PurchaseLineRules : EntityRules
             Entity item = await c.RequireLiveAsync(EntityTypes.Item, itemId.Value);
             if (qty is { } q && !await QuantityAllowedAsync(c, item, q)) errors["quantity"] = "fraction_not_allowed";
         }
-        if (submitted.ContainsKey("destinationLocationId")) await RequireRefAsync(c, EntityTypes.Location, merged, "destinationLocationId", errors);
-        if (submitted.ContainsKey("projectId")) await RequireRefAsync(c, EntityTypes.Project, merged, "projectId", errors);
+        if (submitted.ContainsKey("destinationLocationId")) await RequireRefAsync(c, EntityTypes.Location, merged, "destinationLocationId");
+        if (submitted.ContainsKey("projectId")) await RequireRefAsync(c, EntityTypes.Project, merged, "projectId");
     }
 
     public static async Task<bool> QuantityAllowedAsync(OpContext c, Entity item, decimal q)

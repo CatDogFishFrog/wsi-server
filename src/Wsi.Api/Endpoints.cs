@@ -320,7 +320,7 @@ public static class OpenApi
             ["info"] = new JsonObject
             {
                 ["title"] = "Workshop Inventory Server API", ["version"] = WsiHost.ContractVersion,
-                ["description"] = "Generated from the routes. Request and response shapes are defined by the API contract (00-API-CONTRACT.md).",
+                ["description"] = "Generated from the routes. Request and response shapes are defined by the API contract (docs/CONTRACT-CHANGES.md until docs/API-CONTRACT.md exists).",
             },
             ["paths"] = paths,
             ["components"] = new JsonObject

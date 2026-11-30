@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.IO.Compression;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
@@ -12,8 +13,17 @@ namespace Wsi.Api;
 
 public static class WsiHost
 {
-    public const string ServerVersion = "1.0.0";
+    /// <summary>Server version: the single source is <c>&lt;Version&gt;</c> in Directory.Build.props (without the +commit suffix).</summary>
+    public static readonly string ServerVersion = ReadServerVersion();
     public const string ContractVersion = "1.0.0";
+
+    private static string ReadServerVersion()
+    {
+        string version = typeof(WsiHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? throw new InvalidOperationException("The assembly has no informational version; check <Version> in Directory.Build.props.");
+        int plus = version.IndexOf('+');
+        return plus < 0 ? version : version[..plus];
+    }
 
     /// <summary>Builds the web application. <paramref name="overrides"/> lets tests supply configuration values.</summary>
     public static WebApplication Build(string[] args, IDictionary<string, string?>? overrides = null)
@@ -113,7 +123,6 @@ public static class WsiHost
     {
         try
         {
-            using HttpClient http = new() { Timeout = TimeSpan.FromSeconds(4) };
             string port = Environment.GetEnvironmentVariable("PORT") ?? "8080";
             string scheme = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TLS_CERT_PATH")) ? "http" : "https";
             HttpClientHandler handler = new() { ServerCertificateCustomValidationCallback = (_, _, _, _) => true };

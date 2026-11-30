@@ -1,8 +1,9 @@
+.idea/
+.vs/
 bin/
 obj/
 data/
 .env
-*.user
-.vs/
 TestResults/
+*.user
 .github/

@@ -176,7 +176,7 @@
 2. `EfStore`/`EfReadTx`/`EfWriteTx` з тією ж семантикою (п. 3, 5). Тимчасово можна лишити `PgReadTx` для складних запитів (`TrashPageAsync`, `ListAsync`).
 3. Перемкнути реєстрацію `IStore`; **прогнати весь набір тестів без правок** (він і є специфікацією поведінки).
 4. Базова лінія та заміна `MigrationRunner` (п. 6).
-5. За бажанням — решту п. 7, оновити `docs/ARCHITECTURE.md` (§2–3), `docs/KNOWLEDGE.md`, закрити `DECISIONS.md` D-1, запис у `docs/CHANGELOG.md`.
+5. За бажанням — решту п. 7, оновити `docs/ARCHITECTURE.md` (§2–3), `docs/KNOWLEDGE.md`, запис у `docs/CHANGELOG.md`.
 
 ## 10. Які тести ловитимуть регресії
 

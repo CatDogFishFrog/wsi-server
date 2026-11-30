@@ -2,7 +2,20 @@
 
 Формат: коротко — що змінилося. Версії сервера за [SemVer](https://semver.org/lang/uk/).
 
-## [Unreleased]
+## [1.0.2] — 2026-11-30
+
+### Додано
+- `.gitattributes` (LF у репозиторії), `.editorconfig`, `global.json`, `Directory.Packages.props` (центральне керування версіями пакетів), `docs/CONTRACT-CHANGES.md`, `docs/archive/README.md`.
+- Тест `Meta_server_version_equals_the_build_version`.
+
+### Змінено
+- `TreatWarningsAsErrors=true` для всіх проєктів; тимчасово `NU1902;NU1903` не є помилками (ImageSharp, до етапу 7).
+- Версія сервера задається лише в `Directory.Build.props`; `/meta.serverVersion` читається зі збірки.
+- Dockerfile копіює `global.json` і `Directory.Packages.props`.
+- Прибрано невикористану змінну в `WsiHost.HealthCheckAsync` і зайвий параметр `RuleHelpers.RequireRefAsync`.
+- Документація: `DECISIONS.md` і `PROJECT-AUDIT.md` видалено, старий контракт і ТЗ лишаються в `docs/archive/` як історія; `OPEN_QUESTIONS.md` скорочено до питань власника; `ACCEPTANCE.md` переведено на чек-лист ТЗ №2; `docs/DEVELOPMENT.md` — перша версія. `.idea/` вилучено з репозиторію.
+
+## [1.0.1] — 2026-11-30
 
 ### Змінено
 - Оновлено NuGet-залежності й тестовий стек до підтверджених версій із `docs/KNOWLEDGE.md`; міграцію тестів завершено на xUnit v3.

@@ -15,11 +15,12 @@
 
 | Документ | Що визначає |
 |---|---|
-| [`spec/00-API-CONTRACT.md`](spec/00-API-CONTRACT.md) | Контракт API 1.0.0 — єдиний «спільний» документ із клієнтами. Змінювати лише разом з клієнтами. |
-| [`spec/01-SERVER-TZ.md`](spec/01-SERVER-TZ.md) | Технічне завдання сервера: стек, структура, seed, ендпоінти, тести, приймання. |
-| [`../DECISIONS.md`](../DECISIONS.md) | Рішення, що відхиляються від ТЗ, і причини. |
-| [`../OPEN_QUESTIONS.md`](../OPEN_QUESTIONS.md) | Місця, де контракт неоднозначний, і прийняті припущення. |
-| [`../ACCEPTANCE.md`](../ACCEPTANCE.md) | Перелік вимог приймання з результатом перевірки. |
+| [`../02-SERVER-FIX-TZ.md`](../02-SERVER-FIX-TZ.md) | ТЗ №2: що і навіщо (вимоги, рішення, Додатки A–F). |
+| [`../02-SERVER-FIX-TASKS.md`](../02-SERVER-FIX-TASKS.md) | Таск-лист: як і в якій послідовності виконується ТЗ. |
+| [`CONTRACT-CHANGES.md`](CONTRACT-CHANGES.md) | Прийняті припущення та зміни щодо контракту 1.0.0 для виконавців клієнтів. |
+| [`archive/`](archive/) | Історія: контракт 1.0.0 і перше ТЗ. До етапу 18 — єдиний повний опис ендпоінтів і сутностей. |
+| [`../OPEN_QUESTIONS.md`](../OPEN_QUESTIONS.md) | Питання до власника та їхні рішення. |
+| [`../ACCEPTANCE.md`](../ACCEPTANCE.md) | Чек-лист приймання з результатом перевірки. |
 | [`../LIVE_CHECKLIST.md`](../LIVE_CHECKLIST.md) | Що потребує перевірки на живому залізі/Docker. |
 
 ## Стан
@@ -44,7 +45,7 @@ src/Wsi.Infrastructure  Npgsql-сховище, міграції, outbox, jobs, �
 src/Wsi.Api             HTTP: middleware, ендпоінти, SSE, OpenAPI, Program
 tests/Wsi.Tests         юніт-тести та інтеграційні (піднімають справжній застосунок + PostgreSQL)
 assets/fonts            Noto Sans (OFL)
-docs/                   документація (цей каталог); docs/spec — вихідні вимоги
+docs/                   документація (цей каталог); docs/archive — історія
 compose.yaml, Dockerfile, .env.example   розгортання
 ```
 
@@ -53,7 +54,7 @@ compose.yaml, Dockerfile, .env.example   розгортання
 ## Версії
 
 - Версія контракту повертається в `/meta` (`contractVersion`); клієнт із іншою **major** версією отримує `426`.
-- Версія сервера — `WsiHost.ServerVersion` (та `Directory.Build.props`). Журнал змін — [`CHANGELOG.md`](CHANGELOG.md).
+- Версія сервера — `<Version>` у `Directory.Build.props` (єдине місце; `WsiHost.ServerVersion` читає її зі збірки). Журнал змін — [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Відомий технічний борг і плани
 

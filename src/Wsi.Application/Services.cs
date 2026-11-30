@@ -16,8 +16,8 @@ public sealed class WsiOptions
     public string TimeZone { get; set; } = "Europe/Kyiv";
     public string FilesDir { get; set; } = "/data/files";
     public string BackupsDir { get; set; } = "/data/backups";
-    public string ServerVersion { get; set; } = "1.0.0";
-    public string ContractVersion { get; set; } = "1.0.0";
+    public required string ServerVersion { get; set; }
+    public required string ContractVersion { get; set; }
     public int PushMaxMutations { get; set; } = 200;
     public int ChangesMaxLimit { get; set; } = 2000;
 }

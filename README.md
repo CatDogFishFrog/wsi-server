@@ -5,8 +5,8 @@
 
 - **Користувачам** — запуск, налаштування, бекап, оновлення: [`docs/README.md`](docs/README.md)
 - **Відновлення з бекапу:** [`docs/RESTORE.md`](docs/RESTORE.md)
-- **Розробникам:** [`docs/PROJECT.md`](docs/PROJECT.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/KNOWLEDGE.md`](docs/KNOWLEDGE.md), [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
-- **Вихідні вимоги:** [`docs/spec/`](docs/spec/) (контракт API та ТЗ сервера)
+- **Розробникам:** [`docs/PROJECT.md`](docs/PROJECT.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/KNOWLEDGE.md`](docs/KNOWLEDGE.md), [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
+- **Вимоги та план робіт:** [`02-SERVER-FIX-TZ.md`](02-SERVER-FIX-TZ.md), [`02-SERVER-FIX-TASKS.md`](02-SERVER-FIX-TASKS.md); зміни контракту для клієнтів — [`docs/CONTRACT-CHANGES.md`](docs/CONTRACT-CHANGES.md)
 
 Швидкий запуск:
 

@@ -5,7 +5,7 @@
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY Directory.Build.props ./
+COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
 COPY assets/ assets/
 RUN dotnet restore src/Wsi.Api/Wsi.Api.csproj

@@ -37,7 +37,7 @@ public sealed class RulesRegistry
 /// <summary>Shared lookups and checks used by several rule classes.</summary>
 public static class RuleHelpers
 {
-    public static async Task RequireRefAsync(OpContext c, string type, JsonObject data, string field, Dictionary<string, string> errors)
+    public static async Task RequireRefAsync(OpContext c, string type, JsonObject data, string field)
     {
         Guid? id = data.GuidOf(field);
         if (id is null) return;

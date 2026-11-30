@@ -9,7 +9,7 @@
       Останній прогін: 151 тест, 148 пройшли, 2 явні skips через відсутні host-tools, 1 baseline performance failure. Лог і точні версії
       пакетів — `docs/test-runs/TEST-RUN-етап-0.txt` та `docs/KNOWLEDGE.md`.
 - [ ] **ImageSharp 4.1.4:** тимчасова залежність за рішенням власника; ліцензійні умови зафіксувати до використання після етапу 7.
-- [ ] **`docker compose up -d --build` з нуля** на linux/amd64: образ збирається; API healthcheck стає healthy; `/healthz` → ok.
+- [ ] **`docker compose up -d --build` з нуля** на linux/amd64: образ збирається; API healthcheck стає healthy; `/healthz` → ok. Після етапу 1 образ збирається з `global.json` і `Directory.Packages.props` (змінено `Dockerfile`).
 - [ ] **Клієнт `pg_dump` 17 в образі:** `docker compose exec api pg_dump --version`; Dockerfile встановлює `postgresql-client-17`,
       точну версію runtime-пакета ще треба зафіксувати разом із digest образу на етапі 5.
 - [x] **Непривілейований користувач і права:** при `APP_UID/APP_GID` = ваш користувач сервер пише в `data/files` і `data/backups`;
@@ -50,5 +50,5 @@
 
 ## E. Контракт на межах (звірити з клієнтською реалізацією)
 
-- [ ] Рішення з `OPEN_QUESTIONS.md` (особливо п. 1–3 про довжини/знаки, п. 6–10 про поведінку мутацій) узгоджені з клієнтами.
+- [ ] Припущення `CC-01…CC-21` з `docs/CONTRACT-CHANGES.md` (особливо CC-01…CC-03 про довжини/знаки, CC-06…CC-10 про поведінку мутацій) узгоджені з клієнтами.
 - [ ] Клієнтський парсер decimal приймає `measureUnit.factor` з 12 знаками після коми.

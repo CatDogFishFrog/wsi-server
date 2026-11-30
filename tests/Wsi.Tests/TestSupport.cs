@@ -16,7 +16,7 @@ namespace Wsi.Tests;
 
 /// <summary>
 /// Starts the real application in-process against a throw-away PostgreSQL database.
-/// The server is taken from WSI_TEST_PG (default: Host=localhost;Username=postgres;Password=postgres); see docs/KNOWLEDGE.md.
+/// The server is taken from WSI_TEST_PG (default: Host=localhost;Username=postgres;Password=postgres); see docs/DEVELOPMENT.md.
 /// </summary>
 public sealed class TestServer : IAsyncLifetime
 {
