@@ -78,7 +78,7 @@ public sealed class PdfDocument
             int type0 = Reserve();
             fontObjs[f] = type0;
             TrueTypeFont ttf = f.Ttf;
-            Set(fontFile, Stream($"/Length1 {ttf.Data.Length}", Deflate(ttf.Data), true));
+            Set(fontFile, Stream($"/Length1 {ttf.Data.Length}", Deflate(ttf.Data)));
             (int X1, int Y1, int X2, int Y2) bb = ttf.BBox;
             double k = 1000.0 / ttf.UnitsPerEm;
             Set(descriptor, B($"<< /Type /FontDescriptor /FontName /{Safe(f.ResourceName)}+NotoSans /Flags 32 /FontBBox [{(int)(bb.X1 * k)} {(int)(bb.Y1 * k)} {(int)(bb.X2 * k)} {(int)(bb.Y2 * k)}] /ItalicAngle 0 /Ascent {(int)(ttf.Ascent * k)} /Descent {(int)(ttf.Descent * k)} /CapHeight {(int)(ttf.CapHeight * k)} /StemV 80 /FontFile2 {fontFile} 0 R >>"));
@@ -86,7 +86,7 @@ public sealed class PdfDocument
             foreach (int g in f.UsedGlyphs.Keys.Order()) w.Append($"{g} [{ttf.Advance1000(g)}] ");
             w.Append(']');
             Set(cid, B($"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /NotoSans /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor {descriptor} 0 R /DW 1000 /W {w} /CIDToGIDMap /Identity >>"));
-            Set(toUnicode, Stream("", Deflate(B(ToUnicodeCMap(f))), true));
+            Set(toUnicode, Stream("", Deflate(B(ToUnicodeCMap(f)))));
             Set(type0, B($"<< /Type /Font /Subtype /Type0 /BaseFont /NotoSans /Encoding /Identity-H /DescendantFonts [{cid} 0 R] /ToUnicode {toUnicode} 0 R >>"));
         }
 
@@ -96,7 +96,7 @@ public sealed class PdfDocument
         {
             int content = Reserve();
             int page = Reserve();
-            Set(content, Stream("", Deflate(B(p.Content.ToString())), true));
+            Set(content, Stream("", Deflate(B(p.Content.ToString()))));
             Set(page, B($"<< /Type /Page /Parent {pagesRoot} 0 R /MediaBox [0 0 {p.Width.ToString("0.###", CultureInfo.InvariantCulture)} {p.Height.ToString("0.###", CultureInfo.InvariantCulture)}] /Resources << /Font << {fontRes} >> >> /Contents {content} 0 R >>"));
             pageObjs.Add(page);
         }
@@ -131,7 +131,7 @@ public sealed class PdfDocument
         return ms.ToArray();
     }
 
-    private static byte[] Stream(string extraDict, byte[] data, bool flate)
+    private static byte[] Stream(string extraDict, byte[] data)
     {
         byte[] head = Encoding.Latin1.GetBytes($"<< {extraDict} /Filter /FlateDecode /Length {data.Length} >>\nstream\n");
         byte[] tail = Encoding.Latin1.GetBytes("\nendstream");

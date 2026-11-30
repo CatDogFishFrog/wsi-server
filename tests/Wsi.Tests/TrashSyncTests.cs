@@ -10,7 +10,6 @@ namespace Wsi.Tests;
 
 public class TrashTests(TestServer server) : IClassFixture<TestServer>
 {
-    private static JsonObject J(string json) => JsonX.Parse(json);
 
     [Fact]
     public async Task Deleting_an_item_cascades_hides_stock_and_restore_brings_everything_back()

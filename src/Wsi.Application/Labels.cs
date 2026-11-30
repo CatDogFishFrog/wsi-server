@@ -71,7 +71,7 @@ public sealed class LabelService(IStore store, ILabelRenderer renderer)
             GapXMm = roll ? 0 : Num("gapXMm", 0), GapYMm = roll ? 0 : Num("gapYMm", 0),
             ShowName = o["showName"].IsNull() || o.Bool("showName", true), ShowPath = o["showPath"].IsNull() || o.Bool("showPath", true),
         };
-        if (errors.Count > 0) throw Invalid("layout", errors);
+        if (errors.Count > 0) throw Invalid(errors);
         if (qr < LabelLayout.MinQrMm) throw Invalid("qrSizeMm", $"must_be_at_least_{LabelLayout.MinQrMm}");
         double need = qr + 2 * LabelLayout.PaddingMm;
         if (need > h || need > w)
@@ -90,7 +90,7 @@ public sealed class LabelService(IStore store, ILabelRenderer renderer)
     private static DomainException Invalid(string field, string error, string? message = null) =>
         DomainException.Validation(field, error, message);
 
-    private static DomainException Invalid(string field, Dictionary<string, string> errors)
+    private static DomainException Invalid(Dictionary<string, string> errors)
     {
         JsonObject fe = new();
         foreach (KeyValuePair<string, string> kv in errors) fe[kv.Key] = kv.Value;

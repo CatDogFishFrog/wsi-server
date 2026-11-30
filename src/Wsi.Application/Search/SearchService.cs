@@ -16,7 +16,7 @@ public sealed class SearchService(CatalogModel model)
     {
         SearchSnapshot s = Snapshot();
         List<ItemDoc> matches = Filter(s, q, out Dictionary<Guid, double> scores);
-        Comparison<ItemDoc> cmp = BuildComparer(q, scores, s);
+        Comparison<ItemDoc> cmp = BuildComparer(q, scores);
         matches.Sort(cmp);
         List<Hit> hits = matches.Skip(offset).Take(limit)
             .Select(d => new Hit(d.Id, Math.Round(scores.GetValueOrDefault(d.Id), 4))).ToList();
@@ -34,7 +34,7 @@ public sealed class SearchService(CatalogModel model)
 
         ItemQuery q = new() { Text = text };
         List<ItemDoc> matches = Filter(s, q, out Dictionary<Guid, double> scores);
-        matches.Sort(BuildComparer(q, scores, s));
+        matches.Sort(BuildComparer(q, scores));
         items = matches.Take(limit).Select(d => new Hit(d.Id, Math.Round(scores[d.Id], 4))).ToList();
         locs = Rank(s.Locations, s.LocationPostings, text, limit);
         projs = Rank(s.Projects, s.ProjectPostings, text, limit);
@@ -189,7 +189,7 @@ public sealed class SearchService(CatalogModel model)
         }
     }
 
-    private static Comparison<ItemDoc> BuildComparer(ItemQuery q, Dictionary<Guid, double> scores, SearchSnapshot s)
+    private static Comparison<ItemDoc> BuildComparer(ItemQuery q, Dictionary<Guid, double> scores)
     {
         List<Comparison<ItemDoc>> steps = new();
         foreach (SortKey k in q.Sort)

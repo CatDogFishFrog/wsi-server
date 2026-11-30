@@ -33,7 +33,7 @@
 ## Відкриті пункти, перенесені з baseline (етап 0)
 
 - **Пункти 1 і 5:** підтверджено: PostgreSQL 17.6 і API стартували в Docker, Android-клієнт підключився; не підтверджено: збірка образу з нуля, `HEALTHCHECK`, повнота `.env.example` (див. `LIVE_CHECKLIST.md` A). Пошук: вектори проходять, але `SearchPerformanceTests` дає p95 `104.1 ms` при межі `<100 ms` (середнє `36.8 ms`, максимум `107.2 ms`) — потрібні серверний замір і оптимізація (етапи 14–15). Логи: `docs/test-runs/TEST-RUN-baseline.txt`, `docs/test-runs/TEST-RUN-етап-0.txt`.
-- **Пункт 17:** підтверджено build 0 warnings/errors і test 150 passed/2 skipped для етапу 1; повний лог етапу 4 ще не є підтвердженням пункту без пропусків.
+- **Пункт 17:** локально підтверджено build 0 warnings/errors і чистий analyzer build; повний test run без пропусків на PostgreSQL ще чекає на Docker-перевірку етапу 1.
 - **Пункт 8:** ImageSharp 4.1.4 лишається тимчасово за рішенням власника; видалення — етап 7. До цього в `Directory.Build.props` стоїть тимчасове `WarningsNotAsErrors=NU1902;NU1903`, яке **прибирається на етапі 7.5**.
 
 ## Baseline-докази, зібрані до плану (для повторення на етапах приймання)
@@ -45,7 +45,7 @@
 
 ## Покриття тестами (baseline, етап 0)
 
-Підтверджено прогін етапу 1: build — 0 errors/0 warnings; test — **150 passed, 2 skipped**. Повний лог етапу 0 з host-tool пропусками лишається в `docs/test-runs/TEST-RUN-етап-0.txt`; пропуски етапу 4 ще не усунено.
+Підтверджено локально: `dotnet build Wsi.sln --no-restore -p:EnforceCodeStyleInBuild=true` — 0 errors/0 warnings; CPM-граф до/після у baseline worktree і поточному репозиторії не змінений після нормалізації секцій `dotnet list package --include-transitive`. Повний test run без пропусків із реальним PostgreSQL у Docker ще чекає перевірки етапу 1.
 
 | Вимога | Тести |
 |---|---|

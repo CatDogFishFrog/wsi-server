@@ -14,7 +14,8 @@
 - `TreatWarningsAsErrors=true` для всіх проєктів; тимчасово `NU1902;NU1903` не є помилками (ImageSharp, до етапу 7).
 - Прибрано спільну версію сервера з `Directory.Build.props`; версії проєктів задаються незалежно в їхніх `.csproj`.
 - Dockerfile копіює `global.json` і `Directory.Packages.props`.
-- Прибрано невикористану змінну в `WsiHost.HealthCheckAsync` і зайвий параметр `RuleHelpers.RequireRefAsync`.
+- Прибрано невикористану змінну в `WsiHost.HealthCheckAsync`, зайвий параметр `RuleHelpers.RequireRefAsync`, unused IDE0060-параметри у Labels/SearchService/PdfDocument і private IDE0051-helper у TrashSyncTests.
+- Підтверджено CPM-граф до/після і чисту code-style збірку п. 1.3.2/1.4 на локальному .NET 10: усі 5 проєктів успішні, 0 warnings/errors.
 - Документація: `DECISIONS.md` і `PROJECT-AUDIT.md` видалено, стара документація Server API і ТЗ лишаються в `docs/archive/` як історія; `OPEN_QUESTIONS.md` скорочено до питань власника; `ACCEPTANCE.md` переведено на чек-лист ТЗ №2; `docs/DEVELOPMENT.md` — перша версія. `.idea/` вилучено з репозиторію.
 
 ## [1.0.1] — 2026-11-30
