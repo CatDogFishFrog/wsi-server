@@ -3,7 +3,8 @@
 #   WSI_TEST_PG="Host=localhost;Port=55433;Username=postgres;Password=postgres" dotnet test
 services:
   postgres:
-    image: postgres:17.6
+    image: postgres:17.6@sha256:b86568d3e0fe1dfaeff52714f9da36f206a30e4c49131b82bf96982d78627409
+    platform: linux/amd64
     environment:
       POSTGRES_PASSWORD: postgres
     command: ["postgres", "-c", "fsync=off", "-c", "max_connections=300"]

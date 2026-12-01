@@ -287,38 +287,81 @@
 
 **Мета:** образ збирається й працює на реальному сервері (amd64), версії закріплені, пам'ять під контролем. Дві частини: `[DEV]` до обіду, `[SRV]` після.
 
-- [ ] **5.1 [DEV] Закріплення образів (DEP-1).**
-  - [ ] 5.1.1 Взяти точні теги образів (SDK, ASP.NET runtime на Debian 13 trixie-slim, PostgreSQL) з реєстру версій. Кожен тег **перевірити** (`docker manifest inspect <image:tag>` або `docker pull`); неіснуючий тег — не вигадувати, а повернутися до реєстру й узгодити з власником.
-  - [ ] 5.1.2 Отримати digest (`docker buildx imagetools inspect <image:tag>` або `docker inspect --format='{{index .RepoDigests 0}}'`) і вписати `image:tag@sha256:…` у `Dockerfile`, `compose.yaml`, `tests/compose.tests.yaml`.
-  - [ ] 5.1.3 В образі додатка: тег версії `wsi-server:<Version з Directory.Build.props>`; `latest` не використовується ніде.
-- [ ] **5.2 [DEV] Dockerfile (DEP-2, E-1).**
-  - [ ] 5.2.1 Прибрати `--platform=$BUILDPLATFORM` і коментарі про arm64; ціль — `linux-x64` (`-r linux-x64` у `dotnet publish`, `--self-contained false`).
-  - [ ] 5.2.2 Перевірити, що пакет `postgresql-client-17` доступний у Debian 13 (trixie) і встановлюється **без** PGDG-репозиторію; якщо так — **видалити** запасну гілку з PGDG (непідтверджена гілка = порушення R-0); якщо ні — залишити PGDG з закріпленою версією ключа й описом у `KNOWLEDGE.md`.
-  - [ ] 5.2.3 Після `apt-get install`: `rm -rf /var/lib/apt/lists/*`; користувач — непривілейований (`APP_UID`/`APP_GID` за `.env.example`); перевірити, що `USER` у Dockerfile не посилається на невизначену build-змінну (runtime-користувача вже задає `compose.yaml`); `ENTRYPOINT` без оболонки (exec-форма).
-  - [ ] 5.2.4 `HEALTHCHECK`: викликає сам застосунок (`dotnet Wsi.Api.dll --healthcheck`, який виконує `GET http://127.0.0.1:<port>/healthz` і повертає 0/1) — перевірити, що така команда **вже є** в коді (`HealthCheckAsync`); якщо вона викликає лише `/healthz` — ок. Інтервал 60 с (кожен виклик запускає .NET: на цьому CPU це помітне навантаження — виміряти в 5.6), `timeout` 10 с, `retries` 3, `start_period` — заглушка 90 с (уточнюється в 5.6).
-- [ ] **5.3 [DEV] compose.yaml (DEP-3, DEP-4, DEP-5).**
-  - [ ] 5.3.1 `image: wsi-server:${WSI_VERSION}` (+ `build:` для збірки локально); `restart: unless-stopped`; `depends_on: db: condition: service_healthy`.
-  - [ ] 5.3.2 `mem_limit`: `api` 1g, `db` 768m (початкові значення; перегляд у 5.6). Ресурси через `deploy.resources` ігноруються `docker compose` без swarm — використовувати `mem_limit`/`cpus` на рівні сервісу.
-  - [ ] 5.3.3 PostgreSQL: `command: ["postgres","-c","shared_buffers=128MB","-c","effective_cache_size=512MB","-c","work_mem=8MB","-c","maintenance_work_mem=64MB","-c","max_connections=50"]` (стартові значення для 3,8 ГіБ спільної ОЗП); застосунок: `MaxPoolSize` ≤ 30 (перевірити значення в `ServiceRegistration`/рядку підключення — менше за `max_connections` з запасом на `pg_dump` і адмін).
-  - [ ] 5.3.4 База **не** публікує порт назовні; `POSTGRES_PASSWORD` — із `.env`; каталоги `./data/files`, `./data/backups`, `./data/postgres` — bind-mount.
-  - [ ] 5.3.5 `docker compose config` — без помилок і попереджень про невизначені змінні.
-- [ ] **5.4 [DEV] Збірка і локальний димовий тест (Docker Desktop).**
-  - [ ] 5.4.1 `docker build -t wsi-server:<версія> .` — успіх; записати розмір образу (`docker images`).
-  - [ ] 5.4.2 Тимчасовий `.env`; `docker compose up -d`; чекати `healthy`; `curl http://localhost:<port>/healthz`, `/api/v1/meta`, логін (`POST /auth/login`), `GET /status` з токеном.
-  - [ ] 5.4.3 `docker compose exec api pg_dump --version` → `17.x` (у контейнері застосунку).
-  - [ ] 5.4.4 Відхилення: `docker compose down -v` і прибрати тимчасові дані.
-- [ ] **5.5 [OWNER] Доставка образу на сервер.** Образ збирається на ПК (5.4); доставку виконує власник, у плані вона не описується. Виконавець повідомляє власнику тег і digest образу.
-- [ ] **5.6 [SRV] Перший запуск на реальному сервері (DEP-6).**
-  - [ ] 5.6.1 Каталог проєкту, `.env` (секрети **не** в git; `chmod 600 .env`), `APP_UID/APP_GID` = `id -u`/`id -g` користувача, що володіє `data/`; створити `data/files`, `data/backups`, `data/postgres` з правильними правами.
-  - [ ] 5.6.2 `HTTP_PORT=9992` — власник підтвердив, що порт вільний; перед запуском перевірити його доступність повторно.
-  - [ ] 5.6.3 `docker compose up -d`; `docker compose logs -f api` — спостерігати старт; **виміряти час від `up` до `healthy`** (холодний старт E-6) і час першого запиту; записати. Підібрати `start_period` = виміряний час × 2.
-  - [ ] 5.6.4 `docker stats --no-stream` у спокої і після 50 запитів до `/api/v1/status` — пам'ять `api` і `db`; порівняти з `mem_limit`; скоригувати. Записати `free -h` до/після (вплив на інші служби).
-  - [ ] 5.6.5 Навантаження healthcheck: `docker stats` у спокої протягом 3 хв (CPU%); якщо healthcheck помітно навантажує CPU — збільшити інтервал.
-  - [ ] 5.6.6 `LIVE_CHECKLIST.md` розділ A (збірка/старт) і B (бекап/відновлення) — **виконати та відмітити**: бекап за розкладом (тимчасово `BACKUP_CRON="*/2 * * * *"`, `BACKUP_KEEP=3` → переконатися, що ротація scheduled працює; потім повернути значення), ручний `POST /backups`, **повна процедура** з `docs/RESTORE.md` у Docker, зміна `epoch` після відновлення.
-  - [ ] 5.6.7 Автозапуск після перезавантаження хоста: **спершу запитати власника**, чи можна перезавантажити сервер і коли (на ньому працюють інші служби); без явної згоди не виконувати. Після згоди — `sudo reboot`; після старту `docker compose ps` — обидва сервіси `Up (healthy)` без ручного втручання.
+**Докази [DEV], 2026-12-01.** Локальна збірка `wsi-server:1.0.2` для `linux/amd64` із закріпленими базовими образами успішна; розмір — 438345734 байти, digest маніфесту amd64 — `sha256:ca52cd9d31dc70e536cc6c93a76af330f3a2c39f29ace35472d4e9153e3a7bef`. Це digest локально перевіреного артефакту, не підтвердження його доставки. Окремий Linux baseline: 208/215 тестів пройшли; це не результат димового тесту або серверного приймання етапу 5.
+
+Попередні перевірки цієї ж сесії (не повторювалися під час звірки документації):
+
+- `docker buildx imagetools inspect --raw` окремо для `mcr.microsoft.com/dotnet/sdk:10.0.404-noble`, `mcr.microsoft.com/dotnet/aspnet:10.0.15-noble` і `postgres:17.6` підтвердив наявність `linux/amd64` у кожному маніфесті. Поточні `tag@sha256` збігаються з реєстром: обидва Noble-образи в `Dockerfile`, той самий PostgreSQL 17.6 в `compose.yaml` і `tests/compose.tests.yaml`.
+- `docker compose config --quiet` завершився без помилок і попереджень. У розгорнутій конфігурації збірки перевірено локальний `build`, ліміти API 1g / БД 768m, відсутність опублікованого порту БД, залежність API від `service_healthy` і параметри PostgreSQL: `shared_buffers=128MB`, `effective_cache_size=512MB`, `work_mem=8MB`, `maintenance_work_mem=64MB`, `max_connections=50`.
+- Після локального smoke `docker compose down -v` видалив контейнери й мережу проєкту; тимчасові дані видалено, контейнерів smoke-проєкту залишилося 0.
+
+- [x] **5.1 [DEV] Закріплення образів (DEP-1).**
+  - [x] 5.1.1 Три точні теги з `docs/KNOWLEDGE.md` окремо перевірено в реєстрах через `docker buildx imagetools inspect --raw`; доказ вище, незалежно від локальної збірки.
+  - [x] 5.1.2 Піни `image:tag@sha256:…` звірено з реєстром версій у `Dockerfile`, `compose.yaml`, `tests/compose.tests.yaml`.
+  - [x] 5.1.3 В образі додатка: тег `wsi-server:<Version з src/Wsi.Api/Wsi.Api.csproj>`, без `latest`. `push-image.ps1` читає `Version` через MSBuild; Compose вимагає відповідний `WSI_VERSION`.
+- [x] **5.2 [DEV] Dockerfile (DEP-2, E-1).**
+  - [x] 5.2.1 Прибрати `--platform=$BUILDPLATFORM` і коментарі про arm64; ціль — `linux-x64` (`-r linux-x64` у `dotnet publish`, `--self-contained false`).
+  - [x] 5.2.2 На погодженому Ubuntu Noble штатні джерела не надають `postgresql-client-17`; залишено `noble-pgdg` із `signed-by` та перевіркою SHA-256 ключа. Доказ перевірки пакета — `docs/KNOWLEDGE.md`; результат у зібраному контейнері — 5.4.3.
+  - [x] 5.2.3 Після `apt-get install`: `rm -rf /var/lib/apt/lists/*`; користувач — непривілейований (`APP_UID`/`APP_GID` за `.env.example`); перевірити, що `USER` у Dockerfile не посилається на невизначену build-змінну (runtime-користувача вже задає `compose.yaml`); `ENTRYPOINT` без оболонки (exec-форма).
+  - [x] 5.2.4 `HEALTHCHECK`: `dotnet Wsi.Api.dll --healthcheck` викликає `HealthCheckAsync`, що виконує `GET /healthz` на `localhost` (`HTTP_PORT`, типово 9992): HTTP без `TLS_CERT_PATH`, HTTPS із непорожнім `TLS_CERT_PATH` (рішення власника, ТЗ §4). Код виходу 0 для HTTP 2xx, 1 для неуспішної відповіді, помилки з’єднання або таймауту. Підтвердити виконання команди в налаштованому режимі. Інтервал 60 с, `timeout` 10 с, `retries` 3, `start_period` 90 с; навантаження й холодний старт виміряти в 5.6.
+  - Звірка 5.2.3 (2026-12-01): очищення apt, exec-форма `ENTRYPOINT` і перевизначення UID/GID у Compose є; `docker image inspect` закріпленого `aspnet:10.0.15-noble@sha256:f7b58ba6e8f2cbe11c3cb58e8a5f5f2a077834095e24f21e6eb969ab4f9eb4bf` підтвердив `APP_UID=1654` у `.Config.Env`.
+  - Статична звірка 5.2.4: `Program.cs` викликає `WsiHost.HealthCheckAsync`; GET до `/healthz`, вибір схеми, коди 0/1 і параметри Docker 60/10/3/90 відповідають погодженому критерію.
+  - Перевірка 5.2.4 на сервері (2026-12-01): через `ssh -o BatchMode=yes -o ConnectTimeout=8 main@homeserver` команда `docker exec wsi-api-1 dotnet Wsi.Api.dll --healthcheck` повернула 0. Вибірковий `docker inspect` повернув 0: `HTTP_PORT=9992`, `TLS_configured=false`, `healthy`, останні 5 перевірок із кодом 0; `Test=["CMD","dotnet","Wsi.Api.dll","--healthcheck"]`, інтервал 60 с, таймаут 10 с, початковий період 90 с, 3 спроби. SSH повернув 0. Підтверджено чинний HTTP-режим; HTTPS звірено лише за кодом. Пункт 5.5 не перевірявся.
+- [x] **5.3 [DEV] compose.yaml (DEP-3, DEP-4, DEP-5).**
+  - [x] 5.3.1 `image: wsi-server:${WSI_VERSION}` (+ `build:` для збірки локально); `restart: unless-stopped`; `depends_on: db: condition: service_healthy`.
+  - [x] 5.3.2 `mem_limit` на рівні сервісу: `api` 1g, `db` 768m (початкові значення; перегляд у 5.6).
+  - [x] 5.3.3 П'ять параметрів PostgreSQL підтверджено розгорнутою конфігурацією вище; `src/Wsi.Api/WsiHost.cs` задає `MaxPoolSize = 30` при `max_connections=50`.
+  - [x] 5.3.4 База **не** публікує порт назовні; `POSTGRES_PASSWORD` — обов'язкова підстановка з оточення Compose (штатно `.env`); `./data/files`, `./data/backups`, `./data/postgres` — bind-mount. Тестова БД окремо публікує порт лише на loopback.
+  - [x] 5.3.5 `docker compose config --quiet` — без помилок і попереджень про невизначені змінні.
+- [x] **5.4 [DEV] Збірка і локальний димовий тест (Docker Desktop).**
+  - [x] 5.4.1 Локальна збірка образу успішна; тег, розмір і digest маніфесту наведені в доказах [DEV] вище.
+  - [x] 5.4.2 Ізольований локальний Compose-стек досяг `healthy`; `GET /healthz`, `GET /api/v1/meta`, `POST /api/v1/auth/login` і `GET /api/v1/status` з токеном повернули HTTP 200. API працював із UID 1654.
+  - [x] 5.4.3 `docker compose exec api pg_dump --version` → `17.12` (у контейнері застосунку).
+  - [x] 5.4.4 Відкат smoke: `docker compose down -v` видалив контейнери й мережу; тимчасові дані видалено, контейнерів проєкту залишилося 0.
+- [x] **5.5 [OWNER] Доставка образу на сервер.** Образ збирається на ПК (5.4); доставку виконує власник, у плані вона не описується. Виконавець повідомляє власнику тег і digest образу.
+  - Доказ (2026-12-01): власник підтвердив доставку. Через `ssh -o BatchMode=yes -o ConnectTimeout=8 main@homeserver` вибірковий `docker inspect` підтвердив: `wsi-api-1` запущений, його фактичне поле `.Image` дорівнює `.Id` локального тегу `wsi-server:1.0.2`: `sha256:5048072a8f9d9a32334b150641efe3e77acea02cef69f0edd056c8e55ac72e01`. Серверний `.RepoDigests` містить `wsi-server@` із тим самим хешем. Це окремі поля; digest маніфесту amd64 з 5.4 (`sha256:ca52cd9d31dc70e536cc6c93a76af330f3a2c39f29ace35472d4e9153e3a7bef`) не використовувався для порівняння ID.
+
+  Історична примітка (до підтвердження доставки в 5.5): локальний тест `push-image.ps1` із підміною Docker перевірив повідомлення про тривале завантаження, обробку успіху/помилки та очищення job, але сам по собі не підтверджував доставку.
+- [x] **5.6 [SRV] Перший запуск на реальному сервері (DEP-6).**
+  - [x] 5.6.1 Каталог проєкту, `.env` (секрети **не** в git; `chmod 600 .env`), `APP_UID/APP_GID` = `id -u`/`id -g` користувача, що володіє `data/`; створити `data/files`, `data/backups`, `data/postgres` з правильними правами.
+    - 2026-12-01, `main@homeserver`, `/home/main/wsi-server`: `id` → `1000:1000`; `stat` (режим, UID:GID) → `.env` `600 1000:1000`, `data` `755 0:0`, `data/files` і `data/backups` `755 1000:1000`, `data/postgres` `700 999:0`. Каталог розгортання не є Git-репозиторієм; вміст `.env` не читали, значення змінних у ньому окремо не перевіряли.
+    - `docker inspect` підтвердив обидва запущені контейнери з цього каталогу. PID 1 API має UID:GID `1000:1000` (також `.Config.User`), PostgreSQL — `999:999`. Bind-монтування API `data/files` → `/data/files` та `data/backups` → `/data/backups` і БД `data/postgres` → `/var/lib/postgresql/data` мають `rw=true`; `test -r/-w/-x` від відповідних користувачів контейнерів пройшов. Монтування БД `data/backups` → `/backups` має `rw=false`: читання та прохід доступні, запис недоступний.
+    - Повторна перевірка після виправлення власником: `data/` тепер `755 1000:1000`; `main` проходить `test -r/-w/-x` для `data/`, `data/files`, `data/backups`. `.env` лишився `600 1000:1000`; перевірено лише `APP_UID=1000` і `APP_GID=1000`, які збігаються з користувачем API. `data/postgres` лишився `700 999:0`.
+  - [x] 5.6.2 Перевірити власника порту `9992` на чинному розгортанні.
+    - 2026-12-01: `docker port wsi-api-1` → `9992/tcp` на `0.0.0.0:9992` і `[::]:9992`; `docker ps --filter publish=9992` показав лише `wsi-api-1`, `ss` підтвердив `LISTEN` на обох адресах. Порт зайнятий цільовим сервісом, а не вільний; перед холодним запуском потрібна окрема перевірка в 5.6.3.
+  - [x] 5.6.3 Перед холодним запуском, після погодженої зупинки чинного API, перевірити, що TCP-порт `9992` вільний. `docker compose up -d`; `docker compose logs -f api` — спостерігати старт; **виміряти час від `up` до `healthy`** (холодний старт E-6) і час першого запиту; записати. Підібрати `start_period` = виміряний час × 2.
+    - 2026-12-01: preflight `config --quiet` пройшов, після `stop` порт був вільний, після `up` обидва сервіси `healthy` на незмінних образах. [Виміри й область застосування `start_period`](docs/KNOWLEDGE.md#холодний-старт-на-homeserver).
+  - [x] 5.6.4 `docker stats --no-stream` у спокої і після 50 запитів до `/api/v1/status` — пам'ять `api` і `db`; порівняти з `mem_limit`; скоригувати. Записати `free -h` до/після (вплив на інші служби).
+    - 2026-12-01: 50/50 HTTP 200 після штатного входу; [заміри до/після й обґрунтування незмінних лімітів](docs/KNOWLEDGE.md#56-заміри-на-homeserver).
+  - [x] 5.6.5 Навантаження healthcheck: `docker stats` у спокої протягом 3 хв (CPU%); якщо healthcheck помітно навантажує CPU — збільшити інтервал.
+    - 2026-12-01: трихвилинний замір у [KNOWLEDGE](docs/KNOWLEDGE.md#56-заміри-на-homeserver); доказів для збільшення інтервалу немає, інтервали не змінено.
+  - [x] 5.6.6 Закрити розділи A (збірка/старт) і B (бекап/відновлення) `LIVE_CHECKLIST.md` у погодженому власником обсязі одного хоста (ТЗ §4).
+    - Підтверджена частина DEP-6 (2026-12-01, ізольований Compose-проєкт на homeserver): ротація резервних копій за розкладом (4 дампи, залишилися 3), ручний `POST /api/v1/backups` і повне Docker-відновлення зі зміною `epoch`. [Докази та межі вправи](LIVE_CHECKLIST.md#b-резервні-копії-та-відновлення).
+    - A: ліцензійні умови ImageSharp зафіксовано; fail-fast конфігурації, БД та шляхів підтверджено на homeserver. [Докази](LIVE_CHECKLIST.md#a-збірка-та-запуск).
+    - B: логічне перенесення в ізольовану ціль на homeserver зараховано за відновленням дампа й копії `data/files`, HTTP `200` цільового API, новим `epoch` і збігом SHA-256 вкладення. Фізичний переїзд: N/A, не пройдений. [Докази](LIVE_CHECKLIST.md#b-резервні-копії-та-відновлення).
+  - [x] 5.6.7 Автозапуск після перезавантаження хоста: **спершу запитати власника**, чи можна перезавантажити сервер і коли (на ньому працюють інші служби); без явної згоди не виконувати. Після згоди — `sudo reboot`; після старту `docker compose ps` — обидва сервіси `Up (healthy)` без ручного втручання.
+    - 2026-12-01: [зміна boot ID, час старту й стан обох наявних контейнерів без ручного `up`](LIVE_CHECKLIST.md#a-збірка-та-запуск).
   - [ ] 5.6.8 Якщо щось не працює — **не підганяти тест/чек-лист**; записати помилку в `KNOWLEDGE.md` («Відомі проблеми Docker на цьому сервері») і виправити причину.
-- [ ] **5.7 [DOC]** `docs/README.md`: встановлення на сервері (кроки з 5.6), обмеження платформи (**лише amd64**, без обіцянок щодо ARM), «Як оновити сервер»; `KNOWLEDGE.md`: таблиця «Виміри на цільовому сервері» (старт, пам'ять); `ACCEPTANCE.md`: DEP-1…DEP-6.
-- [ ] **S-END етапу 5** (S.3 тут — обов'язково виконаний розділ A і B на сервері).
+- [x] **5.7 [DOC]** `docs/README.md`: встановлення на сервері (кроки з 5.6), обмеження платформи (**лише amd64**, без обіцянок щодо ARM), «Як оновити сервер»; `KNOWLEDGE.md`: таблиця «Виміри на цільовому сервері» (старт, пам'ять); `ACCEPTANCE.md`: DEP-1…DEP-6.
+- [x] **S-END етапу 5** (S.3: розділи A і B на сервері в погодженому обсязі; S.2: виняток власника за ТЗ §4; S.7: цей коміт і тег `stage-5-done`).
+  - [x] S.1 `dotnet build Wsi.slnx`: 6 проєктів, 0 помилок, 0 попереджень (отже, 0 нових).
+  - [x] S.2 Закрито за явним винятком власника (ТЗ §4), не як зелений прогін. Початковий повний прогін на ізольованому локальному PostgreSQL 17.6 (образ за digest): `docs/test-runs/TEST-RUN-stage-5.txt`; 215 виконано, 211 пройшли, 4 впали, 0 пропущено, код виходу 1.
+    - `ConfigurationTests.ToolLocator_uses_postgres_from_docker` і `LabelAndBackupTests.Manual_backup_creates_a_restorable_dump_and_is_listed`: launcher завершився з кодом `-2147450726`; для `pg_dump` лог прямо вказує на відсутній `pg-tool.dll` поруч із тимчасовим launcher.
+    - `AuthAndProtocolTests.Meta_server_version_equals_the_build_version`: `BuildVersion()` отримав `null` там, де очікувалося ненульове значення.
+    - `SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms`: не виконано вимогу `p95 < 100 ms`.
+    - Повторна вузька перевірка (2026-12-01): `BuildVersion()` шукає `Wsi.slnx`. Перед запуском у Windows: `dotnet publish tools/pg-tool/pg-tool.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o tools/pg-tool/publish` (успішно). `TestSupport` копіює лише EXE, тому потрібен single-file publish, а не звичайний apphost із сусіднім DLL.
+    - `dotnet test tests/Wsi.Tests/Wsi.Tests.csproj --no-build --filter 'FullyQualifiedName~Meta_server_version_equals_the_build_version|FullyQualifiedName~ToolLocator_uses_postgres_from_docker|FullyQualifiedName~Manual_backup_creates_a_restorable_dump_and_is_listed'`: 3 пройшли, 0 впали, 0 пропущено (23,2 с).
+    - Повторний повний прогін (2026-12-01): `dotnet test Wsi.slnx --no-build` без фільтра, той самий ізольований PostgreSQL 17.6 (`127.0.0.1:55433`) та опублікований single-file `pg-tool`. Доказ: `docs/test-runs/TEST-RUN-stage-5-rerun.txt`. 215 виконано, 214 пройшли, 1 впав, 0 пропущено; код виходу 1, `Total time: 1,2293 Minutes`.
+    - Усі три виправлені тести пройшли. Єдиний збій: `SearchPerformanceTests.Text_search_over_20000_items_stays_under_100_ms`, повідомлення `p95 query time must stay below 100 ms`; числового p95 не виведено. Поріг `p95 < 100 ms` не змінено; подальша перевірка продуктивності на етапах 14–15.
+  - S.3 виконано в погодженому обсязі одного хоста; S.4–S.5 задокументовано, клієнтський контракт не змінено.
+  - [x] S.6 Скан R-0 в межах змін етапу: у `src/` змін немає; у `tests/Wsi.Tests/AuthAndProtocolTests.cs`, `tests/compose.tests.yaml`, `Dockerfile`, `compose.yaml` і `push-image.ps1` маркерів R-0 не знайдено. У зміненому тестовому файлі немає `return;` чи порожніх `catch`. Це не повний скан репозиторію.
+  - [x] S.7 Закрито цим атомарним комітом `stage 5: …` та анотованим тегом `stage-5-done` на ньому.
+  - [x] S.8 Звіт етапу:
+    - Підготовлено зміни Docker-розгортання, публікації образу та ізольованого тестового PostgreSQL.
+    - Live-перевірки A і B виконано на одному хості за погодженим обсягом; докази в `LIVE_CHECKLIST.md` і `ACCEPTANCE.md`.
+    - `dotnet build Wsi.slnx`: 6 проєктів, 0 помилок і попереджень; вузька перевірка: 3 із 3 тестів пройшли.
+    - Повні прогони: `docs/test-runs/TEST-RUN-stage-5.txt` та `docs/test-runs/TEST-RUN-stage-5-rerun.txt`; після виправлень залишився один збій продуктивності пошуку.
+    - Відхилення: S.2 закрито за винятком власника (ТЗ §4), не як зелений прогін; відкритий пункт на етапи 14–15: повторно перевірити поріг `p95 < 100 ms`.
 
 **Якщо щось пішло не так:** `permission denied` на `data/…` → `APP_UID` не збігається з власником каталогу; `healthy` не настає → дивитись лог `api` (помилка конфігурації з етапу 3 тепер має бути зрозумілою); зайнятий порт → змінити `HTTP_PORT`.
 
@@ -811,7 +854,6 @@
 
 1. (6.0) 2–3 файли HEIC і дозвіл зберегти їх у репозиторії — на початку етапу 6.
 2. (0.8.4) Підтвердження реєстру версій.
-3. (5.6.7) Дозвіл і час перезавантаження сервера — виконавець запитує перед `reboot`.
 4. (6.6) Підтвердження вибору альтернативи ImageSharp.
 5. (14.6.2 / 15.9.3–15.9.4) Рішення, якщо бюджети пошуку/старту недосяжні на цьому CPU.
 6. (19.2.4) Чи лишати `docs/archive/`.

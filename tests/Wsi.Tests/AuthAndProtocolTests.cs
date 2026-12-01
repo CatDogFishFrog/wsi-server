@@ -63,7 +63,7 @@ public class AuthAndProtocolTests(TestServer server) : IClassFixture<TestServer>
     private static string BuildVersion()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Wsi.sln"))) dir = dir.Parent;
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Wsi.slnx"))) dir = dir.Parent;
         Assert.NotNull(dir);
         return XDocument.Load(Path.Combine(dir.FullName, "src", "Wsi.Api", "Wsi.Api.csproj")).Descendants("Version").Single().Value;
     }
