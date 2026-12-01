@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Wsi.Api;
 using Wsi.Application;
@@ -331,4 +332,101 @@ public sealed class ConfigurationTests
         ["PG_DUMP_PATH"] = "pg_dump",
         ["DB_STARTUP_TIMEOUT_SECONDS"] = "60",
     };
+
+    [Fact]
+    public void ToolLocator_uses_configured_pg_dump_path()
+    {
+        string oldDump = Environment.GetEnvironmentVariable("PG_DUMP_PATH")!;
+        string oldRestore = Environment.GetEnvironmentVariable("PG_RESTORE_PATH")!;
+        try
+        {
+            string path = Path.Combine(Path.GetTempPath(), "pg_dump-test.exe");
+            File.WriteAllText(path, "test executable marker");
+            Environment.SetEnvironmentVariable("PG_DUMP_PATH", path);
+            Assert.Equal(Path.GetFullPath(path), ToolLocator.Require("pg_dump"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PG_DUMP_PATH", oldDump);
+            Environment.SetEnvironmentVariable("PG_RESTORE_PATH", oldRestore);
+        }
+    }
+
+    [Fact]
+    public void ToolLocator_prefers_pg_restore_next_to_configured_pg_dump_before_path()
+    {
+        string oldDump = Environment.GetEnvironmentVariable("PG_DUMP_PATH")!;
+        string oldRestore = Environment.GetEnvironmentVariable("PG_RESTORE_PATH")!;
+        string oldPath = Environment.GetEnvironmentVariable("PATH")!;
+        string dir = Path.Combine(Path.GetTempPath(), "wsi-tools-" + Guid.NewGuid().ToString("N"));
+        string dumpDir = Path.Combine(dir, "dump");
+        string pathDir = Path.Combine(dir, "path");
+        Directory.CreateDirectory(dumpDir);
+        Directory.CreateDirectory(pathDir);
+        string siblingRestore = Path.Combine(dumpDir, "pg_restore.exe");
+        string pathRestore = Path.Combine(pathDir, "pg_restore.exe");
+        try
+        {
+            File.WriteAllText(Path.Combine(dumpDir, "pg_dump.exe"), "test executable marker");
+            File.WriteAllText(siblingRestore, "sibling restore marker");
+            File.WriteAllText(pathRestore, "PATH restore marker");
+            Environment.SetEnvironmentVariable("PG_DUMP_PATH", Path.Combine(dumpDir, "pg_dump.exe"));
+            Environment.SetEnvironmentVariable("PG_RESTORE_PATH", null);
+            Environment.SetEnvironmentVariable("PATH", pathDir);
+
+            Assert.Equal(Path.GetFullPath(siblingRestore), ToolLocator.Require("pg_restore"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PG_DUMP_PATH", oldDump);
+            Environment.SetEnvironmentVariable("PG_RESTORE_PATH", oldRestore);
+            Environment.SetEnvironmentVariable("PATH", oldPath);
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void ToolLocator_uses_postgres_from_docker()
+    {
+        string oldDump = Environment.GetEnvironmentVariable("PG_DUMP_PATH")!;
+        try
+        {
+            Environment.SetEnvironmentVariable("PG_DUMP_PATH", null);
+            string tool = ToolLocator.Require("pg_dump");
+            Assert.EndsWith("pg_dump.exe", tool, StringComparison.OrdinalIgnoreCase);
+
+            ProcessStartInfo psi = new(tool, "--version") { RedirectStandardOutput = true, UseShellExecute = false };
+            using Process process = Process.Start(psi)!;
+            string output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+            Assert.Contains("PostgreSQL", output, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PG_DUMP_PATH", oldDump);
+        }
+    }
+
+    [Fact]
+    public void ToolLocator_fails_with_exact_pg_dump_instruction()
+    {
+        string oldDump = Environment.GetEnvironmentVariable("PG_DUMP_PATH")!;
+        string oldPath = Environment.GetEnvironmentVariable("PATH")!;
+        string oldDisable = Environment.GetEnvironmentVariable("WSI_TEST_DISABLE_DOCKER_TOOLS")!;
+        try
+        {
+            Environment.SetEnvironmentVariable("WSI_TEST_DISABLE_DOCKER_TOOLS", "1");
+            Environment.SetEnvironmentVariable("PG_DUMP_PATH", Path.Combine(Path.GetTempPath(), "missing-pg-dump.exe"));
+            Environment.SetEnvironmentVariable("PATH", "");
+            InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => ToolLocator.Require("pg_dump"));
+            Assert.Equal("pg_dump not found: install PostgreSQL 17 client tools or set PG_DUMP_PATH (see docs/DEVELOPMENT.md)", error.Message);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PG_DUMP_PATH", oldDump);
+            Environment.SetEnvironmentVariable("PATH", oldPath);
+            Environment.SetEnvironmentVariable("WSI_TEST_DISABLE_DOCKER_TOOLS", oldDisable);
+        }
+    }
 }

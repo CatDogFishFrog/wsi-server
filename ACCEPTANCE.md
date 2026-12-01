@@ -28,7 +28,11 @@
 | 14 | `docs/API-CONTRACT.md`, `docs/openapi.v1.json`, тест відповідності — є й узгоджені. | **немає** | |
 | 15 | Документація оновлена (DOC-1…DOC-5); застарілі файли закрито; `LIVE_CHECKLIST.md` виконано на сервері. | **немає** | |
 | 16 | **Скан R-0:** у `src/` немає заглушок, мертвих класів/членів, порожніх `catch`, «тимчасових» значень, фейкових відповідей; у `tests/` немає тестів із тихим `return`/порожніми асертами; mock/fake лише в `tests/`. | **немає** | |
-| 17 | Після завершення плану збережено фінальний повний лог `dotnet test`; `Skipped = 0`, або кожен виняток окремо пояснений і прийнятий власником. | **немає** | Є проміжний лог етапу 3: 199 total, 196 passed, 1 failed (пошуковий performance-поріг), 2 skipped (`pdftotext`, `pg_dump`; `docs/test-runs/TEST-RUN-stage-3.txt`). S.2 етапу 3 не закрито; фінальний прогін і прийняття винятків власником — після запланованих робіт. |
+| 17 | Після завершення плану збережено фінальний повний лог `dotnet test`; `Skipped = 0`, або кожен виняток окремо пояснений і прийнятий власником. | **немає** | Stage 4 має остаточний повний лог PostgreSQL 17 із `215 passed, 0 failed, 0 skipped` у `docs/test-runs/TEST-RUN-stage-4.txt`; фінальний лог усього плану буде створено на етапі 20. |
+| DEV-3 | Жодного тихого пропуску тестів інструментів. | **є** | `ToolLocator` замінює пропуски Docker wrapper-ом всередині PostgreSQL-контейнера; без Docker/шляху відсутній `pg_dump` завершує exact `InvalidOperationException`, `Skipped = 0` у locator/backup прогоні. |
+| DEV-4 | PDF-текст перевіряється керованою бібліотекою Apache-2.0. | **є** | PdfPig 0.1.16 лише в тестовому проєкті; ліцензію Apache-2.0 звірено з NuGet, занесено в `THIRD-PARTY-NOTICES.md`; текстовий тест проходить без `pdftotext`. |
+| DEV-5 | Фікстури зображень готові й тестові перевірки не залежать від генерації. | **немає** | Локальні фікстури для JPEG/PNG/WebP/GIF/BMP та пошкоджених файлів використовуються інтеграційними тестами; HEIC відсутній за планом до отримання файлу власника на етапі 6. |
+| DEV-6 | Документація описує інструменти, окремий запуск і реакцію на tool-not-found. | **є** | Оновлено `docs/DEVELOPMENT.md`; точні команди й змінні описано в розділах тестового середовища. |
 
 ## Відкриті пункти
 
@@ -62,8 +66,8 @@
 | Історія | `SyncTests.History_pages_newest_first`, `MutationTests.Create_assigns_…` |
 | Кошик і очищення | `TrashTests` (у т.ч. `Retention_cleanup_…`, пагінація) |
 | Імпорт CSV | `ImportExportTests` |
-| Етикетки (PDF не порожній, кирилиця) | Структурні перевірки `LabelAndBackupTests`, `PdfTests`; вилучення тексту `pdftotext` у прогоні 2026-11-30 має явний статус `Skipped` (host tool відсутній). |
-| Бекап | `LabelAndBackupTests.Manual_backup_…`; у прогоні 2026-11-30 має явний статус `Skipped` (`pg_dump` відсутній у PATH тестового процесу Windows; PostgreSQL лишається в Docker). |
+| Етикетки (PDF не порожній, кирилиця) | Структурні перевірки `LabelAndBackupTests`, `PdfTests`; витяг тексту PdfPig — 1 passed, 0 skipped у етапі 4. |
+| Бекап | `LabelAndBackupTests.Manual_backup_…`; відсутній `pg_dump` тепер не Skip, а явний tool-not-found fail через `ToolLocator`; Docker-прогін через PG17 пройшов у stage-4: 1 passed, 0 skipped. |
 | Seed рівно один раз | `RestartTests` |
 | Автентифікація: secure-by-default, заголовки, секрети в логах, ліміт, зміна пароля | `AuthAndProtocolTests`, `RateLimitTests`, `RateLimitUnitTests`, `PasswordChangeTests` |
 | Паралельні клієнти | `ConvergenceTests`, `SyncTests.Parallel_pushes_…` |

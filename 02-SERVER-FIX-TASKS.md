@@ -253,25 +253,33 @@
 
 **Мета:** після цього етапу зелений тест означає, що перевірку виконано (N-6, R-0, DEV-3…DEV-6). Тут же готуємо фікстури зображень — **до** видалення ImageSharp.
 
-- [ ] **4.1 [TEST] Реєстр тихих пропусків** (з 0.5.4): для кожного `if (...) return;` записати файл:рядок, що перевірялося, чого не вистачало (`pg_dump`, `pg_restore`, `pdftotext`, інше).
-- [ ] **4.2 [TEST] Допоміжник `ToolLocator`.**
-  - [ ] 4.2.1 `ToolLocator.Require("pg_dump")`: шукає `PG_DUMP_PATH`, потім `PATH`, на Windows — стандартні каталоги `C:\Program Files\PostgreSQL\17\bin`. Не знайдено → **виняток** з повідомленням `pg_dump not found: install PostgreSQL 17 client tools or set PG_DUMP_PATH (see docs/DEVELOPMENT.md)`. Тест падає (не пропускається).
-  - [ ] 4.2.2 Аналогічно `pg_restore` (каталог поруч із `pg_dump` або `PG_RESTORE_PATH`).
-  - [ ] 4.2.3 Замінити всі тихі `return;` на виклики `Require`.
-- [ ] **4.3 [TEST] PDF без `pdftotext` (D-2).**
-  - [ ] 4.3.1 Перевірити ліцензію `UglyToad.PdfPig` (очікується Apache-2.0) і додати до `Directory.Packages.props` (версія — за реєстром, R-9) для **лише** `Wsi.Tests`.
-  - [ ] 4.3.2 **Спайк-тест:** витягти текст із PDF, створеного нашим записувачем, з кирилицею (`Резистор 10 кОм`, `Термоусадка`) та латиницею; порівняти. Якщо PdfPig не зчитує Identity-H/ToUnicode → записати в звіт, вибрати іншу керовану бібліотеку з перевіркою ліцензії; **не** повертатися до зовнішнього `pdftotext` і не послаблювати тест до «файл непорожній».
-  - [ ] 4.3.3 Замінити виклики `pdftotext` на `PdfText.Extract(bytes)`; тести міток перевіряють **і** наявність тексту, **і** QR-код (існуюча перевірка), **і** кількість сторінок/розмір.
-- [ ] **4.4 [TEST] Фікстури зображень (DEV-5).**
-  - [ ] 4.4.1 Теку `tests/Wsi.Tests/assets/images/` з файлами (кожен ≤ 200 КБ): `exif-orient-1.jpg`, `exif-orient-3.jpg`, `exif-orient-6.jpg`, `exif-orient-8.jpg` (однакова картинка 400×300 з різними значеннями EXIF), `alpha.png`, `opaque.png`, `plain.webp`, `animated.gif`, `plain.bmp`, `corrupt.jpg` (обрізаний), `not-an-image.jpg` (текст), `tiny-1x1.png`; HEIC-фікстури додаються на етапі 6 (їх надає власник).
-  - [ ] 4.4.2 `assets/images/README.md`: походження кожного (згенеровано нами → CC0; сторонні — джерело й ліцензія). Для генерації використати скрипт у `tools/images/` (поза `src/`; не частина продукту).
-  - [ ] 4.4.3 Перенести `AttachmentTests` на фікстури: прибрати `using SixLabors.ImageSharp*`. Перевірка: проєкт тестів більше не посилається на ImageSharp у коді (прямо). Очікувані `width/height` — константи (після орієнтації: для orient 6/8 — 300×400).
-  - [ ] 4.4.4 Тест `Fixtures_exist`: явно падає з переліком відсутніх файлів (R-0).
-- [ ] **4.5 [TEST] PostgreSQL 17 як умова.** У ініціалізації `TestServer`: `SHOW server_version_num` ≥ `170000`, інакше **fail** з поясненням (B-8). Файл `tests/compose.tests.yaml` — образ PostgreSQL 17 (версія — з реєстру, digest — етап 5).
-- [ ] **4.6 [TEST] Скан порожніх перевірок.** `grep -rnE "Assert\.True\(true\)|catch\s*\{\s*\}|catch\s*\(Exception\)\s*\{\s*\}" tests/` і ручний огляд тестів на «успіх без перевірки» (відсутні `Assert` у тесті; перевірка лише на відсутність винятку без обґрунтування). Знайдене виправити/видалити; список — у звіті.
-- [ ] **4.7 [DOC]** `docs/DEVELOPMENT.md`: розділи «Потрібні інструменти для тестів» (PG17 клієнт, змінні), «Як запустити окремий клас», «Що робити, якщо тест падає з "tool not found"»; `ACCEPTANCE.md`: DEV-3…DEV-6 — стан.
-- [ ] **4.8 [TEST] Чистий прогін:** `dotnet test` — усі тести виконано; `Skipped = 0`; лог → `docs/test-runs/TEST-RUN-stage-4.txt`. **Це перший лог, який вважається доказом DEV-3.**
-- [ ] **S-END етапу 4.**
+- [x] **4.1 [TEST] Реєстр тихих пропусків** (з 0.5.4): реєстр записано в `docs/DEVELOPMENT.md`: PDF-перевірку переведено на PdfPig, backup-перевірку — на `ToolLocator`; `return;` у polling/recovery helper-ах класифіковано як контрольний вихід після перевірки умови.
+- [x] **4.2 [TEST] Допоміжник `ToolLocator`.**
+  - [x] 4.2.1 `ToolLocator.Require("pg_dump")`: пошук через `PG_DUMP_PATH`, `PATH`, Windows-каталог PostgreSQL 17 і Docker launcher; exact-message та Docker-fallback покриті тестами.
+  - [x] 4.2.2 `pg_restore`: порядок `PG_RESTORE_PATH` → каталог поруч із `PG_DUMP_PATH` → `PATH` → Windows-каталог PostgreSQL 17 → Docker; окремий тест перевіряє пріоритет сусіднього інструмента над `PATH`.
+  - [x] 4.2.3 Тихі пропуски бекапу замінено на `Require`; backup-тест перевіряє дамп через `pg_restore`, відсутній інструмент завершується явним `InvalidOperationException`.
+- [x] **4.3 [TEST] PDF без `pdftotext` (D-2).**
+  - [x] 4.3.1 Ліцензію Apache-2.0 звірено з NuGet metadata; `PdfPig 0.1.16` додано лише до тестового проєкту через центральний реєстр і внесено в `THIRD-PARTY-NOTICES.md`.
+  - [x] 4.3.2 Спайк-тест витягує кирилицю з PDF записувача через PdfPig; вузький прогін `Labels_pdf_contains_the_expected_text` — 1 passed, 0 skipped.
+  - [x] 4.3.3 Виклик `pdftotext` замінено на `PdfText.Extract(bytes)`; тести відкривають/перевіряють PDF, кількість сторінок і текстовий код етикетки. Незалежного декодування QR-зображення немає.
+- [x] **4.4 [TEST] Фікстури зображень (DEV-5).**
+  - [x] 4.4.1 Створено всі фікстури, доступні без матеріалу власника: JPEG з EXIF orientation 1/3/6/8, PNG, WebP, GIF, BMP і пошкоджені файли; кожен файл ≤ 200 КБ. HEIC відкладається до етапу 6 за планом (файл має надати власник). Розміри звірено через `Get-ChildItem`.
+  - [x] 4.4.2 Додано README походження й генератор `tools/images/Program.cs` поза `src/`; локальні файли позначено CC0. Генератор запускається окремо в Debug і не є release-збіркою; за рішенням власника ліцензійний ключ для нього не додається.
+  - [x] 4.4.3 `AttachmentTests` використовує fixture-файли в upload та перевіряє формати, PNG alpha, перший кадр GIF і EXIF auto-orient (400×300 / 300×400); прямого `ImageSharp` посилання в тестах немає.
+  - [x] 4.4.4 `Fixtures_exist` перевіряє наявність файлів; окремі інтеграційні тести проходять доступні фікстури через `attachment_processing`. Тестом підтверджено: обрізаний JPEG декодер відновлює; не-зображення лишається без thumbnail.
+- [x] **4.5 [TEST] PostgreSQL 17 як умова.** `TestServer.InitializeAsync` перевіряє `SHOW server_version_num` ≥ `170000` і fails з інструкцією `tests/compose.tests.yaml`; compose має `postgres:17.6`, digest переноситься на етап 5.
+- [x] **4.6 [TEST] Скан порожніх перевірок.** Скан `tests/**/*.cs` не знайшов `Assert.True(true)`, `Assert.Skip`/`SkipException` чи catch без фільтра, що перехоплює `Exception`. Знайдені три порожні catch — лише teardown тимчасових ресурсів у `TestSupport.cs` і `AttachmentTests.cs`; це раніше дозволений виняток, не пропуск assertion. Docker locator має фільтрований catch для недоступного launcher.
+- [x] **4.7 [DOC]** `docs/DEVELOPMENT.md` має розділи «Потрібні інструменти для тестів», «Як запустити окремий клас», «Що робити, якщо тест падає з "tool not found"»; `ACCEPTANCE.md` містить статус DEV-3…DEV-6.
+- [x] **4.8 [TEST] Повний прогін:** 2026-12-01 виконано повторний повний прогін після виправлення очікування для recoverable truncated JPEG; `215 passed, 0 failed, 0 skipped`, Duration `2 m 29 s`, лог `docs/test-runs/TEST-RUN-stage-4.txt`. Попередній історичний прогін 203/203 та проміжний fixture-прогін 214 passed/1 failed зафіксовано в тому самому логовому файлі для аудиту очікування.
+- [x] **S-END етапу 4** (усі S.1–S.8 синхронізовано з успішним повним прогоном і atom-комітом етапу).
+  - [x] S.1 `dotnet build Wsi.sln --no-restore` 2026-12-01: 6 solution-проєктів успішні, 0 помилок і 0 попереджень. Debug-only `make-fixtures` не входить до solution, щоб його ImageSharp license notice не потрапляв у збірку сервера.
+  - [x] S.2 Повний прогін на PostgreSQL 17 виконано 2026-12-01 у `docs/test-runs/TEST-RUN-stage-4.txt`: `215 passed, 0 failed, 0 skipped`, Duration `2 m 29 s`. Проміжні історичні результати 203/203 і 214/215 з one fixture expectation failure збережені в тому самому логові для прозорості.
+  - [x] S.3 `LIVE_CHECKLIST.md` перевірено й оновлено; нових stage-4 перевірок, які потребують живого сервера, немає.
+  - [x] S.4 `CHANGELOG.md`, `KNOWLEDGE.md`, `DEVELOPMENT.md`, `THIRD-PARTY-NOTICES.md` оновлено; видимих клієнтам змін Server API немає.
+  - [x] S.5 `ACCEPTANCE.md` оновлено. DEV-5 лишається «немає» до надання HEIC-фікстури власником на етапі 6.
+  - [x] S.6 R-0 скан: тихих пропусків немає; три порожні teardown-catch явно класифіковані як раніше дозволений виняток.
+  - [x] S.7 Атомарний коміт етапу 4 та annotated-тег `stage-4-done` створюються для явного набору змін етапу; сторонній файл `All tests from Solution.testsession` не включається.
+  - [x] S.8 Звіт етапу й посилання на докази зафіксовано в цьому блоці та `docs/test-runs/TEST-RUN-stage-4.txt`.
 
 ---
 

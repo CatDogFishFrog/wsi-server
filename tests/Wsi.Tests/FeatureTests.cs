@@ -419,22 +419,12 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Labels_pdf_contains_the_expected_text()
     {
-        if (RunTool("pdftotext", "-v") is null)
-            Assert.Skip("pdftotext is unavailable in the test host PATH; PDF text validation requires Poppler.");
-
         (byte[] pdf, string code) = await CreateLocationLabelPdfAsync();
-        string path = Path.Combine(Path.GetTempPath(), "wsi-labels-" + Guid.NewGuid().ToString("N") + ".pdf");
-        await File.WriteAllBytesAsync(path, pdf, TestContext.Current.CancellationToken);
-        try
-        {
-            string? text = RunTool("pdftotext", $"-layout \"{path}\" -");
-            Assert.NotNull(text);
-            Assert.Contains("Коробка", text);
-            Assert.Contains("резисторами", text);
-            Assert.Contains("Майстерня", text);
-            Assert.Contains(code[..4] + "-" + code[4..], text);
-        }
-        finally { File.Delete(path); }
+        string text = PdfText.Extract(pdf);
+        Assert.Contains("Коробка", text);
+        Assert.Contains("резисторами", text);
+        Assert.Contains("Майстерня", text);
+        Assert.Contains(code[..4] + "-" + code[4..], text);
     }
 
     [Fact]
@@ -476,30 +466,36 @@ public class LabelAndBackupTests(TestServer server) : IClassFixture<TestServer>
     [Fact]
     public async Task Manual_backup_creates_a_restorable_dump_and_is_listed()
     {
-        if (RunTool("pg_dump", "--version") is null)
-            Assert.Skip("pg_dump is unavailable in the test host PATH; a PostgreSQL container does not expose its client tools to the Windows test process.");
-        if (RunTool("pg_restore", "--version") is null)
-            Assert.Skip("pg_restore is unavailable in the test host PATH; a PostgreSQL container does not expose its client tools to the Windows test process.");
-
-        Api api = await server.LoginAsync();
-        await api.NewLocationAsync("Для бекапу");
-        ApiResponse start = await api.SendAsync(HttpMethod.Post, "/api/v1/backups");
-        Assert.Equal(HttpStatusCode.Accepted, start.Status);
-        JsonObject job = await api.WaitJobAsync(Guid.Parse(start.Body!["jobId"]!.GetValue<string>()));
-        Assert.True(job.Str("status") == "succeeded", job.ToJsonString());
-        string file = job.Obj("result")!.Str("fileName")!;
-        Assert.Contains("wsi-", file);
-        Assert.EndsWith(".dump", file, StringComparison.Ordinal);
-        string path = Path.Combine(server.BackupsDir, file);
-        Assert.True(File.Exists(path));
-        List<JsonObject> list = (await api.GetOkAsync("/api/v1/backups")).Arr("backups")!.Cast<JsonObject>().ToList();
-        Assert.Single(list, b => b.Str("kind") == "manual");
-        Assert.True(list[0].Long("sizeBytes") > 0);
-        string? toc = RunTool("pg_restore", $"--list \"{path}\"");
-        Assert.NotNull(toc);
-        Assert.Contains("entities", toc);
-        JsonObject status = await api.GetOkAsync("/api/v1/status");
-        Assert.NotNull(status["lastBackupAt"]);
+        string? oldDumpPath = Environment.GetEnvironmentVariable("PG_DUMP_PATH");
+        string pgDump = ToolLocator.Require("pg_dump");
+        string pgRestore = ToolLocator.Require("pg_restore");
+        Environment.SetEnvironmentVariable("PG_DUMP_PATH", pgDump);
+        try
+        {
+            Api api = await server.LoginAsync();
+            await api.NewLocationAsync("Для бекапу");
+            ApiResponse start = await api.SendAsync(HttpMethod.Post, "/api/v1/backups");
+            Assert.Equal(HttpStatusCode.Accepted, start.Status);
+            JsonObject job = await api.WaitJobAsync(Guid.Parse(start.Body!["jobId"]!.GetValue<string>()));
+            Assert.True(job.Str("status") == "succeeded", job.ToJsonString());
+            string file = job.Obj("result")!.Str("fileName")!;
+            Assert.Contains("wsi-", file);
+            Assert.EndsWith(".dump", file, StringComparison.Ordinal);
+            string path = Path.Combine(server.BackupsDir, file);
+            Assert.True(File.Exists(path));
+            List<JsonObject> list = (await api.GetOkAsync("/api/v1/backups")).Arr("backups")!.Cast<JsonObject>().ToList();
+            Assert.Single(list, b => b.Str("kind") == "manual");
+            Assert.True(list[0].Long("sizeBytes") > 0);
+            string? toc = RunTool(pgRestore, $"--list \"{path}\"");
+            Assert.NotNull(toc);
+            Assert.Contains("entities", toc);
+            JsonObject status = await api.GetOkAsync("/api/v1/status");
+            Assert.NotNull(status["lastBackupAt"]);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PG_DUMP_PATH", oldDumpPath);
+        }
     }
 
     private static string? RunTool(string tool, string args)

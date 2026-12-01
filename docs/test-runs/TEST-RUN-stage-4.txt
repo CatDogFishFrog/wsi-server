@@ -1,0 +1,44 @@
+  Determining projects to restore...
+  Restored D:\Old_folder\Projects\C#\wsi-server\tools\pg-tool\pg-tool.csproj (in 160 ms).
+  6 of 7 projects are up-to-date for restore.
+  Wsi.Domain -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Domain\bin\Debug\net10.0\Wsi.Domain.dll
+  Wsi.Application -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Application\bin\Debug\net10.0\Wsi.Application.dll
+  Wsi.Infrastructure -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\bin\Debug\net10.0\Wsi.Infrastructure.dll
+  Wsi.Api -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\bin\Debug\net10.0\Wsi.Api.dll
+  Wsi.Tests -> D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\bin\Debug\net10.0\Wsi.Tests.dll
+Test run for D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\bin\Debug\net10.0\Wsi.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   203, Skipped:     0, Total:   203, Duration: 2 m 26 s - Wsi.Tests.dll (net10.0)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Wsi.Domain -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Domain\bin\Debug\net10.0\Wsi.Domain.dll
+  Wsi.Application -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Application\bin\Debug\net10.0\Wsi.Application.dll
+  Wsi.Infrastructure -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\bin\Debug\net10.0\Wsi.Infrastructure.dll
+  Wsi.Api -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\bin\Debug\net10.0\Wsi.Api.dll
+  Wsi.Tests -> D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\bin\Debug\net10.0\Wsi.Tests.dll
+Test run for D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\bin\Debug\net10.0\Wsi.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:44.76]     Wsi.Tests.AttachmentTests.Invalid_image_fixtures_get_no_thumbnail(fixture: "corrupt.jpg") [FAIL]
+  Failed Wsi.Tests.AttachmentTests.Invalid_image_fixtures_get_no_thumbnail(fixture: "corrupt.jpg") [569 ms]
+  Error Message:
+   Assert.False() Failure
+Expected: False
+Actual:   True
+  Stack Trace:
+     at Wsi.Tests.AttachmentTests.Invalid_image_fixtures_get_no_thumbnail(String fixture) in D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\AttachmentTests.cs:line 232
+--- End of stack trace from previous location ---
+
+Failed!  - Failed:     1, Passed:   214, Skipped:     0, Total:   215, Duration: 2 m 31 s - Wsi.Tests.dll (net10.0)
+
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Wsi.Domain -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Domain\bin\Debug\net10.0\Wsi.Domain.dll
+  Wsi.Application -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Application\bin\Debug\net10.0\Wsi.Application.dll
+  Wsi.Infrastructure -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Infrastructure\bin\Debug\net10.0\Wsi.Infrastructure.dll
+  Wsi.Api -> D:\Old_folder\Projects\C#\wsi-server\src\Wsi.Api\bin\Debug\net10.0\Wsi.Api.dll
+  Wsi.Tests -> D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\bin\Debug\net10.0\Wsi.Tests.dll
+Test run for D:\Old_folder\Projects\C#\wsi-server\tests\Wsi.Tests\bin\Debug\net10.0\Wsi.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   215, Skipped:     0, Total:   215, Duration: 2 m 29 s - Wsi.Tests.dll (net10.0)

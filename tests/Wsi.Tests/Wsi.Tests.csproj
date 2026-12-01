@@ -13,8 +13,12 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="PdfPig" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Wsi.Api\Wsi.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="assets/images/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

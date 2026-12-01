@@ -5,6 +5,7 @@
   <ItemGroup>
     <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="QRCoder" Version="1.9.0" />
+    <PackageVersion Include="PdfPig" Version="0.1.16" />
     <!-- Temporary (owner decision, stage 0): removed at stage 7. -->
     <PackageVersion Include="SixLabors.ImageSharp" Version="4.1.4" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

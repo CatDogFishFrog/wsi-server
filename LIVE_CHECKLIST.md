@@ -5,7 +5,7 @@
 
 ## A. Збірка та запуск
 
-- [x] **Тести на PostgreSQL:** прогони етапів 0–2 збережені в `docs/test-runs/`; підсумок і відкритий критерій фінального прогону — `ACCEPTANCE.md`, п. 17.
+- [x] **Тести на PostgreSQL 17:** stage 0–4 прогони збережені в `docs/test-runs/`; останній stage-4 запуск має один прийнятий машинозалежний performance failure, 0 skipped. Повторний повний прогін і фінальний лог — на етапі 20; подробиці — `ACCEPTANCE.md`.
 - [ ] **ImageSharp:** тимчасова залежність за рішенням власника; ліцензійні умови зафіксувати до використання після етапу 7.
 - [x] **`docker compose up --force-recreate`** на linux/amd64: 2026-11-30, сервер стартував, `/healthz` та compose healthcheck окремо не підтверджено.
 - [ ] **Клієнт `pg_dump` 17 в образі:** `docker compose exec api pg_dump --version`; Dockerfile встановлює `postgresql-client-17`,

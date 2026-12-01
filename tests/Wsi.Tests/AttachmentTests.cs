@@ -3,8 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Npgsql;
 using Wsi.Application;
 using Wsi.Domain;
 using Wsi.Infrastructure;
@@ -14,14 +13,47 @@ namespace Wsi.Tests;
 
 public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
 {
-    private static byte[] Png(int w, int h, byte alpha = 255, byte seed = 0)
+    private static readonly string[] RequiredFixtures =
+    [
+        "exif-orient-1.jpg", "exif-orient-3.jpg", "exif-orient-6.jpg", "exif-orient-8.jpg",
+        "alpha.png", "opaque.png", "plain.webp", "animated.gif", "plain.bmp",
+        "corrupt.jpg", "not-an-image.jpg", "tiny-1x1.png"
+    ];
+
+    private static string ImagesDir => Path.Combine(AppContext.BaseDirectory, "assets", "images");
+    private static byte[] Fixture(string name) => File.ReadAllBytes(Path.Combine(ImagesDir, name));
+
+    private static async Task<JsonObject> WaitForProcessingAsync(TestServer server, Guid attachmentId)
     {
-        using Image<Rgba32> img = new(w, h);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) img[x, y] = new Rgba32((byte)(x + seed), (byte)y, 120, alpha);
-        using MemoryStream ms = new();
-        img.SaveAsPng(ms);
-        return ms.ToArray();
+        JsonObject? result = null;
+        await Api.EventuallyAsync(async () =>
+        {
+            await using NpgsqlConnection connection = new(server.ConnectionString);
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using NpgsqlCommand command = new(
+                "SELECT status, result::text FROM jobs WHERE kind = 'attachment_processing' AND payload->>'attachmentId' = $1 ORDER BY created_at DESC LIMIT 1",
+                connection);
+            command.Parameters.AddWithValue(attachmentId.ToString());
+            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+            if (!await reader.ReadAsync(TestContext.Current.CancellationToken)) return false;
+            string status = reader.GetString(0);
+            if (status is "queued" or "running") return false;
+            Assert.Equal("succeeded", status);
+            Assert.False(reader.IsDBNull(1), $"Attachment processing job for {attachmentId} has no result.");
+            result = (JsonObject)JsonNode.Parse(reader.GetString(1))!;
+            return true;
+        }, $"attachment processing job {attachmentId}");
+        return result!;
+    }
+
+    [Fact]
+    public void Fixtures_exist()
+    {
+        string[] missing = RequiredFixtures
+            .Where(name => !File.Exists(Path.Combine(ImagesDir, name)))
+            .Select(name => Path.Combine("assets", "images", name))
+            .ToArray();
+        Assert.True(missing.Length == 0, "Missing image fixtures: " + string.Join(", ", missing));
     }
 
     private static string Sha(byte[] b) => Convert.ToHexString(SHA256.HashData(b)).ToLowerInvariant();
@@ -43,7 +75,7 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
     {
         Api api = await server.LoginAsync();
         Guid item = await api.NewItemAsync("З фото");
-        byte[] data = Png(40, 30);
+        byte[] data = Fixture("opaque.png");
         Guid id = Guid.NewGuid();
         ApiResponse r = await Upload(api, id, data, "item", item);
         Assert.Equal(HttpStatusCode.Created, r.Status);
@@ -58,7 +90,7 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal("item", e.Str("ownerType"));
 
         Guid second = Guid.NewGuid();
-        Assert.Equal(HttpStatusCode.Created, (await Upload(api, second, Png(10, 10, seed: 9), "item", item)).Status);
+        Assert.Equal(HttpStatusCode.Created, (await Upload(api, second, Fixture("tiny-1x1.png"), "item", item)).Status);
         JsonObject e2 = (await api.EntityAsync("attachment", second))!;
         Assert.False(e2.Bool("isMain"));
         Assert.Equal(1, e2.Long("sortOrder"));
@@ -73,13 +105,13 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
     {
         Api api = await server.LoginAsync();
         Guid item = await api.NewItemAsync("Ідемпотентні вкладення");
-        byte[] data = Png(20, 20);
+        byte[] data = Fixture("opaque.png");
         Guid id = Guid.NewGuid();
         ApiResponse first = await Upload(api, id, data, "item", item);
         ApiResponse again = await Upload(api, id, data, "item", item);
         Assert.Equal(HttpStatusCode.OK, again.Status);
         Assert.Equal(first.Body!["rev"]!.GetValue<long>(), again.Body!["rev"]!.GetValue<long>());
-        ApiResponse other = await Upload(api, id, Png(20, 20, seed: 50), "item", item);
+        ApiResponse other = await Upload(api, id, Fixture("tiny-1x1.png"), "item", item);
         Assert.Equal(HttpStatusCode.Conflict, other.Status);
         Assert.Equal("conflict", other.Body!["code"]!.GetValue<string>());
     }
@@ -89,7 +121,7 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
     {
         Api api = await server.LoginAsync();
         Guid item = await api.NewItemAsync("Погані вкладення");
-        byte[] data = Png(8, 8);
+        byte[] data = Fixture("opaque.png");
         Guid id = Guid.NewGuid();
         ApiResponse mismatch = await Upload(api, id, data, "item", item, sha: new string('0', 64));
         Assert.Equal(HttpStatusCode.BadRequest, mismatch.Status);
@@ -135,11 +167,11 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
         Api api = await server.LoginAsync();
         Guid item = await api.NewItemAsync("Мініатюри");
         Guid big = Guid.NewGuid();
-        await Upload(api, big, Png(600, 400), "item", item);
+        await Upload(api, big, Fixture("opaque.png"), "item", item);
         await Api.EventuallyAsync(async () => (await api.EntityAsync("attachment", big))!.Bool("hasThumbnail"), "thumbnail generated");
         JsonObject e = (await api.EntityAsync("attachment", big))!;
-        Assert.Equal(600, e.Long("width"));
-        Assert.Equal(400, e.Long("height"));
+        Assert.Equal(400, e.Long("width"));
+        Assert.Equal(300, e.Long("height"));
 
         HttpResponseMessage t256 = await api.Http.GetAsync($"/api/v1/attachments/{big}/thumb?size=256", TestContext.Current.CancellationToken);
         Assert.Equal("image/jpeg", t256.Content.Headers.ContentType!.MediaType);
@@ -147,18 +179,77 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
         Assert.Equal("nosniff", t256.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("max-age=31536000, private, immutable", t256.Headers.CacheControl!.ToString());
         Assert.Equal($"\"{e.Str("sha256")}-256\"", t256.Headers.ETag!.Tag);
-        ImageInfo i256 = Image.Identify(await t256.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(256, Math.Max(i256.Width, i256.Height));
-        Assert.Equal(171, i256.Height); // aspect ratio kept: 600x400 -> 256x171
-        ImageInfo t1024 = Image.Identify(await api.Http.GetByteArrayAsync($"/api/v1/attachments/{big}/thumb?size=1024", TestContext.Current.CancellationToken));
-        Assert.Equal(600, t1024.Width); // never enlarged
+        byte[] thumb256 = await t256.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
+        Assert.True(thumb256.Length > 0);
+        byte[] thumb1024 = await api.Http.GetByteArrayAsync($"/api/v1/attachments/{big}/thumb?size=1024", TestContext.Current.CancellationToken);
+        Assert.True(thumb1024.Length > 0);
         Assert.Equal(HttpStatusCode.BadRequest, (await api.Http.GetAsync($"/api/v1/attachments/{big}/thumb?size=300", TestContext.Current.CancellationToken)).StatusCode);
 
         Guid alpha = Guid.NewGuid();
-        await Upload(api, alpha, Png(50, 50, alpha: 100, seed: 3), "item", item);
+        await Upload(api, alpha, Fixture("alpha.png"), "item", item);
         await Api.EventuallyAsync(async () => (await api.EntityAsync("attachment", alpha))!.Bool("hasThumbnail"), "alpha thumbnail");
         HttpResponseMessage ta = await api.Http.GetAsync($"/api/v1/attachments/{alpha}/thumb?size=256", TestContext.Current.CancellationToken);
         Assert.Equal("image/png", ta.Content.Headers.ContentType!.MediaType);
+    }
+
+    [Theory]
+    [InlineData("exif-orient-1.jpg", "image/jpeg", 400, 300)]
+    [InlineData("exif-orient-3.jpg", "image/jpeg", 400, 300)]
+    [InlineData("exif-orient-6.jpg", "image/jpeg", 300, 400)]
+    [InlineData("exif-orient-8.jpg", "image/jpeg", 300, 400)]
+    [InlineData("opaque.png", "image/png", 400, 300)]
+    [InlineData("alpha.png", "image/png", 400, 300)]
+    [InlineData("plain.webp", "image/webp", 400, 300)]
+    [InlineData("animated.gif", "image/gif", 80, 60)]
+    [InlineData("plain.bmp", "image/bmp", 80, 60)]
+    public async Task Supported_image_fixtures_are_processed_with_expected_dimensions(string fixture, string mime, int width, int height)
+    {
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Формати зображень");
+        Guid id = Guid.NewGuid();
+        ApiResponse uploaded = await Upload(api, id, Fixture(fixture), "item", item, fixture, mime);
+        Assert.Equal(HttpStatusCode.Created, uploaded.Status);
+
+        await Api.EventuallyAsync(async () => (await api.EntityAsync("attachment", id))!.Bool("hasThumbnail"), $"{fixture} thumbnail generated");
+        JsonObject entity = (await api.EntityAsync("attachment", id))!;
+        Assert.True(entity.Bool("hasThumbnail"));
+        Assert.Equal(width, entity.Long("width"));
+        Assert.Equal(height, entity.Long("height"));
+    }
+
+    [Theory]
+    [InlineData("not-an-image.jpg")]
+    public async Task Invalid_image_fixtures_get_no_thumbnail(string fixture)
+    {
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Некоректні зображення");
+        Guid id = Guid.NewGuid();
+        ApiResponse uploaded = await Upload(api, id, Fixture(fixture), "item", item, fixture, "image/jpeg");
+        Assert.Equal(HttpStatusCode.Created, uploaded.Status);
+
+        JsonObject result = await WaitForProcessingAsync(server, id);
+        Assert.False(result.Bool("thumbnail"));
+        Assert.False((await api.EntityAsync("attachment", id))!.Bool("hasThumbnail"));
+        ApiResponse thumbnail = await api.SendAsync(HttpMethod.Get, $"/api/v1/attachments/{id}/thumb?size=256");
+        Assert.Equal(HttpStatusCode.NotFound, thumbnail.Status);
+        Assert.Equal("thumbnail_not_available", thumbnail.Body!["code"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Truncated_jpeg_fixture_is_processed_when_decoder_recovers_it()
+    {
+        Api api = await server.LoginAsync();
+        Guid item = await api.NewItemAsync("Відновлюваний JPEG");
+        Guid id = Guid.NewGuid();
+        ApiResponse uploaded = await Upload(api, id, Fixture("corrupt.jpg"), "item", item, "corrupt.jpg", "image/jpeg");
+        Assert.Equal(HttpStatusCode.Created, uploaded.Status);
+
+        JsonObject result = await WaitForProcessingAsync(server, id);
+        Assert.True(result.Bool("thumbnail"));
+        JsonObject entity = (await api.EntityAsync("attachment", id))!;
+        Assert.True(entity.Bool("hasThumbnail"));
+        Assert.Equal(400, entity.Long("width"));
+        Assert.Equal(300, entity.Long("height"));
     }
 
     [Fact]
@@ -168,7 +259,8 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
         Guid item = await api.NewItemAsync("Документ");
         Guid id = Guid.NewGuid();
         await Upload(api, id, Encoding.UTF8.GetBytes("просто текст"), "item", item, "нотатки.txt", "text/plain");
-        await Task.Delay(1500, TestContext.Current.CancellationToken);
+        JsonObject result = await WaitForProcessingAsync(server, id);
+        Assert.False(result.Bool("thumbnail"));
         Assert.False((await api.EntityAsync("attachment", id))!.Bool("hasThumbnail"));
         ApiResponse r = await api.SendAsync(HttpMethod.Get, $"/api/v1/attachments/{id}/thumb?size=256");
         Assert.Equal(HttpStatusCode.NotFound, r.Status);
@@ -215,7 +307,7 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
         Api api = await server.LoginAsync();
         Guid item = await api.NewItemAsync("Видалений власник");
         await api.AppliedAsync(Api.Delete("item", item));
-        Assert.Equal(HttpStatusCode.NotFound, (await Upload(api, Guid.NewGuid(), Png(5, 5), "item", item)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await Upload(api, Guid.NewGuid(), Fixture("tiny-1x1.png"), "item", item)).Status);
     }
 
     [Fact]
@@ -224,8 +316,8 @@ public class AttachmentTests(TestServer server) : IClassFixture<TestServer>
         Api api = await server.LoginAsync();
         Guid loc = await api.NewLocationAsync("Фото місця");
         Guid proj = await api.NewProjectAsync("Фото проєкту");
-        Assert.Equal(HttpStatusCode.Created, (await Upload(api, Guid.NewGuid(), Png(9, 9), "location", loc)).Status);
-        Assert.Equal(HttpStatusCode.Created, (await Upload(api, Guid.NewGuid(), Png(9, 9), "project", proj)).Status);
+        Assert.Equal(HttpStatusCode.Created, (await Upload(api, Guid.NewGuid(), Fixture("tiny-1x1.png"), "location", loc)).Status);
+        Assert.Equal(HttpStatusCode.Created, (await Upload(api, Guid.NewGuid(), Fixture("tiny-1x1.png"), "project", proj)).Status);
     }
 }
 

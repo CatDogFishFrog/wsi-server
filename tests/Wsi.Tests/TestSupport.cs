@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.Http.Headers;
@@ -12,8 +13,111 @@ using Wsi.Api;
 using Wsi.Domain;
 using Xunit;
 using Xunit.Sdk;
+using UglyToad.PdfPig;
 
 namespace Wsi.Tests;
+
+public static class PdfText
+{
+    public static string Extract(byte[] pdf)
+    {
+        using PdfDocument document = PdfDocument.Open(pdf);
+        return string.Join("\n", document.GetPages().Select(page => page.Text));
+    }
+}
+
+public static class ToolLocator
+{
+    public static string Require(string tool)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tool);
+        string envName = tool switch
+        {
+            "pg_dump" => "PG_DUMP_PATH",
+            "pg_restore" => "PG_RESTORE_PATH",
+            _ => $"{tool.ToUpperInvariant().Replace('-', '_')}_PATH"
+        };
+
+        string? configured = Environment.GetEnvironmentVariable(envName);
+        if (!string.IsNullOrWhiteSpace(configured) && IsExecutable(configured))
+            return Path.GetFullPath(configured);
+
+        if (tool == "pg_restore" && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PG_DUMP_PATH")))
+        {
+            string dump = Environment.GetEnvironmentVariable("PG_DUMP_PATH")!;
+            string candidate = Path.Combine(Path.GetDirectoryName(dump) ?? "", OperatingSystem.IsWindows() ? "pg_restore.exe" : "pg_restore");
+            if (IsExecutable(candidate)) return Path.GetFullPath(candidate);
+        }
+
+        foreach (string directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string candidate = Path.Combine(directory.Trim(), OperatingSystem.IsWindows() && !tool.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? tool + ".exe" : tool);
+            if (IsExecutable(candidate)) return Path.GetFullPath(candidate);
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            string standard = $@"C:\Program Files\PostgreSQL\17\bin\{tool}.exe";
+            if (IsExecutable(standard)) return standard;
+
+            if (Environment.GetEnvironmentVariable("WSI_TEST_DISABLE_DOCKER_TOOLS") != "1")
+            {
+                string? dockerWrapper = DockerWrapper(tool);
+                if (dockerWrapper is not null) return dockerWrapper;
+            }
+        }
+
+        throw new InvalidOperationException(tool switch
+        {
+            "pg_dump" => "pg_dump not found: install PostgreSQL 17 client tools or set PG_DUMP_PATH (see docs/DEVELOPMENT.md)",
+            "pg_restore" => "pg_restore not found: install PostgreSQL 17 client tools or set PG_RESTORE_PATH (see docs/DEVELOPMENT.md)",
+            _ => $"{tool} not found: install the required tool or set {envName} (see docs/DEVELOPMENT.md)"
+        });
+    }
+
+    private static string? DockerWrapper(string tool)
+    {
+        DirectoryInfo? dir = new(Directory.GetCurrentDirectory());
+        while (dir is not null)
+        {
+            string compose = Path.Combine(dir.FullName, "tests", "compose.tests.yaml");
+            string launcher = Path.Combine(dir.FullName, "tools", "pg-tool", "publish", "pg-tool.exe");
+            if (File.Exists(compose) && File.Exists(launcher))
+            {
+                try
+                {
+                    ProcessStartInfo psi = new("docker") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+                    psi.ArgumentList.Add("compose");
+                    psi.ArgumentList.Add("-f");
+                    psi.ArgumentList.Add(compose);
+                    psi.ArgumentList.Add("exec");
+                    psi.ArgumentList.Add("-T");
+                    psi.ArgumentList.Add("postgres");
+                    psi.ArgumentList.Add(tool);
+                    psi.ArgumentList.Add("--version");
+                    using Process process = Process.Start(psi)!;
+                    process.WaitForExit();
+                    if (process.ExitCode != 0) return null;
+
+                    string wrapperDir = Path.Combine(Path.GetTempPath(), "wsi-test-tools");
+                    Directory.CreateDirectory(wrapperDir);
+                    string wrapper = Path.Combine(wrapperDir, tool + ".exe");
+                    File.Copy(launcher, wrapper, true);
+                    return wrapper;
+                }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { return null; }
+            }
+            dir = dir.Parent;
+        }
+        return null;
+    }
+
+    private static bool IsExecutable(string path)
+    {
+        try { return File.Exists(path); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+    }
+}
 
 /// <summary>
 /// Resolves the administrator connection string for the integration tests (WSI_TEST_PG) and, when the
@@ -99,6 +203,12 @@ public sealed class TestServer : IAsyncLifetime
         await using (NpgsqlConnection c = new(_admin))
         {
             await TestDatabase.OpenAsync(c);
+            await using (NpgsqlCommand version = new("SHOW server_version_num", c))
+            {
+                string? versionText = (await version.ExecuteScalarAsync())?.ToString();
+                if (!int.TryParse(versionText, out int versionNumber) || versionNumber < 170000)
+                    throw new InvalidOperationException($"PostgreSQL 17 is required for WSI tests; server_version_num={versionText ?? "unknown"}. Start tests/compose.tests.yaml.");
+            }
             await using NpgsqlCommand cmd = new($"CREATE DATABASE {_db}", c);
             await cmd.ExecuteNonQueryAsync();
         }
