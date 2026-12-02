@@ -49,7 +49,7 @@
 - **Seed один раз:** `RestartTests.Seed_runs_once_and_data_survives_a_restart`, `Seed_reference_data_matches_the_specification`.
 - **Перезапуск і `epoch`:** `RestartTests`, `EpochTests` (у т.ч. відкат БД за водяним знаком); вручну з реальними `pg_dump`/`pg_restore` — після відновлення старішого дампа `epoch` змінюється. Повторити в Docker — `LIVE_CHECKLIST.md` B.
 - **Файл 2 ГБ:** виміряно вручну на HTTP-сервері: `PUT` 2 147 483 648 байт → `201` за 6 с; пік RSS 105 МБ при 97 МБ у спокої (≈ +8 МБ); `SHA-256` при повторному завантаженні збігається, `Range` працює. Потокова обробка (`FileStorage.StageAsync`, буфер 80 КБ) покрита тестом ліміту.
-- **Документація користувача:** `docs/README.md`, `docs/RESTORE.md`, кореневий `README.md`; команди `docker compose exec` у Docker не виконувались.
+- **Документація користувача:** `docs/README.md`, `docs/RESTORE.md`, кореневий `README.md`; процедуру відновлення виконано в Docker — `LIVE_CHECKLIST.md`, розд. B.
 
 ## Покриття тестами (baseline, етап 0)
 

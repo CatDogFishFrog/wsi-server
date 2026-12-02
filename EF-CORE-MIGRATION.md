@@ -144,9 +144,8 @@
 ## 6. Міграції та вже існуючі бази
 
 1. Створіть початкову EF-міграцію, еквівалентну `001_init.sql` (п. 2; виразні/GIN індекси — `Sql(...)`).
-2. **Базова лінія для чинних БД.** У розгорнутих базах є `schema_migrations` з рядком `001_init.sql` і немає `__EFMigrationsHistory`. До `MigrateAsync()`
-   додайте крок: якщо існує `schema_migrations` і немає історії EF — вставити запис початкової міграції в `__EFMigrationsHistory` (її `Up` на таких БД не виконується).
-   Свіжі БД проходять повний `Up`. Дампи з `pg_dump` (формат custom) містять `schema_migrations`, тож відновлення старого бекапу з новою версією сервера має працювати тим самим кроком.
+2. **Базової лінії для чинних БД не потрібно** (DB-6, ТЗ розд. 4.2: розгорнутих баз з даними немає, дев-бази перестворюються). Логіку `schema_migrations`, ресурс
+   `001_init.sql` і `MigrationRunner` видаліть разом із переходом (етап 10, п. 10.4); свіжі БД проходять повний `Up`.
 3. `MigrationRunner` тримав `pg_advisory_lock(0x5753_4900_0002)` (ключ міграцій, **відмінний** від ключа запису). Збережіть серіалізацію запусків (EF 9+ для Npgsql має власне блокування — перевірте
    на вашій версії; інакше залиште свій замок навколо `MigrateAsync`).
 4. Порядок старту (`StartupService`) не змінювати: міграції → `InstanceBootstrap` → `SeedService` → видалення застарілих токенів → `CatalogModel.LoadAllAsync` → `OutboxDispatcher`. Seed — це код через `EntityWriter`
@@ -166,7 +165,7 @@
 - `PgStore` зареєстровано singleton-ом, тому `DbContext` не може бути scoped: використовуйте `IDbContextFactory<WsiDbContext>` (або створюйте контекст усередині `WriteAsync`/`ReadAsync`, на один виклик).
 - Один `NpgsqlDataSource` (`AddNpgsqlDataSource`/`UseNpgsql(dataSource)`) для EF і для решти сирого SQL — пул один. Зараз `MaxPoolSize=30`
   (див. `WsiHost.BuildConnectionString`).
-- Пакети в `Wsi.Infrastructure.csproj`: зараз `Npgsql 9.0.3` напряму. Додайте `Microsoft.EntityFrameworkCore` і `Npgsql.EntityFrameworkCore.PostgreSQL` (версії 10.x) і узгодьте версію `Npgsql`
+- Пакети в `Wsi.Infrastructure.csproj`: зараз `Npgsql` напряму (версія — реєстр у `docs/KNOWLEDGE.md`). Додайте `Microsoft.EntityFrameworkCore` і `Npgsql.EntityFrameworkCore.PostgreSQL` (версії 10.x) і узгодьте версію `Npgsql`
   (провайдер тягне свою).
 - Підключати EF лише в `Wsi.Infrastructure`; Domain/Application залишаються без залежності.
 

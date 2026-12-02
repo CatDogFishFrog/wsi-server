@@ -1,12 +1,12 @@
 # Розробницьке середовище
 
-Версії SDK, runtime, пакетів і образів — лише в `docs/KNOWLEDGE.md` (реєстр). SDK закріплено в `global.json`,
+Версії SDK, runtime, пакетів і образів — лише в `KNOWLEDGE.md` (реєстр). SDK закріплено в `global.json`,
 версії пакетів — у `Directory.Packages.props`.
 
 ## Windows 10
 
 - SDK: `C:\Program Files\dotnet\sdk\`. Образ Docker збирається на ПК.
-- PostgreSQL використовується лише в Docker; Windows-сервіс PostgreSQL і Windows-клієнти не встановлюються.
+- PostgreSQL використовується лише в Docker; Windows-сервіс PostgreSQL не встановлюється.
 
 ## База для тестів
 
@@ -17,6 +17,8 @@
 ```bash
 docker compose -f tests/compose.tests.yaml up -d      # PostgreSQL на 127.0.0.1:55433 (образ — у файлі)
 ```
+
+Тестова БД піднімається звичайним compose-файлом; Testcontainers не використовується.
 
 ## Змінні середовища тестів
 
@@ -35,9 +37,8 @@ export WSI_TEST_PG="Host=localhost;Port=55433;Username=postgres;Password=postgre
 dotnet test                                                      # усі тести
 ```
 
-Rider використовує окремі налаштування: `WSI_TEST_PG` має бути задано в конфігурації запуску тестів Rider (Unit Testing).
-Тести виконуються послідовно (`DisableTestParallelization`). Якщо тести не стартують через `Npgsql`, перевірте порт
-`55433` і `WSI_TEST_PG`.
+`WSI_TEST_PG` зручно задати змінною користувача Windows: Rider успадковує її після перезапуску; інакше задайте її в конфігурації Unit Testing у Rider (консоль і Rider мають різні набори змінних).
+Тести виконуються послідовно (`DisableTestParallelization`). Якщо тести не стартують через `Npgsql`, перевірте порт `55433` і `WSI_TEST_PG`. `TestServer` вимагає PostgreSQL ≥ 17.
 
 ## Як запустити окремий клас
 
@@ -49,19 +50,34 @@ dotnet test tests/Wsi.Tests/Wsi.Tests.csproj --filter "FullyQualifiedName~Search
 
 Тест бекапу потребує клієнтські інструменти PostgreSQL 17 (`pg_dump` і `pg_restore`). На Windows їх не потрібно встановлювати: коли тестовий compose-контейнер запущено, `ToolLocator` використовує Docker launcher. На інших системах задайте шляхи через `PG_DUMP_PATH` і `PG_RESTORE_PATH` або додайте PostgreSQL 17 client tools до `PATH`.
 
-Пошук `pg_dump`: `PG_DUMP_PATH`, `PATH`, стандартний каталог PostgreSQL 17 у Windows, потім Docker launcher. Пошук `pg_restore`: `PG_RESTORE_PATH`, каталог поруч із заданим `PG_DUMP_PATH`, `PATH`, стандартний каталог PostgreSQL 17 у Windows, потім Docker launcher. Усі потрібні значення середовища наведені вище. Текст PDF перевіряє PdfPig 0.1.16 (Apache-2.0), що входить лише до тестового проєкту; зовнішній `pdftotext` не потрібен.
+Пошук `pg_dump`: `PG_DUMP_PATH`, `PATH`, стандартний каталог PostgreSQL 17 у Windows, потім Docker launcher. Пошук `pg_restore`: `PG_RESTORE_PATH`, каталог поруч із заданим `PG_DUMP_PATH`, `PATH`, стандартний каталог PostgreSQL 17 у Windows, потім Docker launcher. Усі потрібні значення середовища наведені вище. Текст PDF перевіряє PdfPig (тільки `Wsi.Tests`); зовнішній `pdftotext` не потрібен.
 
 ## Що робити, якщо тест падає з "tool not found"
 
 Спочатку підніміть тестову БД командою `docker compose -f tests/compose.tests.yaml up -d`. На Windows Docker launcher запускає інструмент усередині PostgreSQL-контейнера. Якщо Docker недоступний або не стартує, встановіть PostgreSQL 17 client tools або задайте точний шлях у `PG_DUMP_PATH`/`PG_RESTORE_PATH`. Тест завершується явною помилкою з назвою відсутнього інструмента; він не пропускається.
 
-Фікстури можна відтворити вручну командою `dotnet run --project tools/images/make-fixtures.csproj`. Цей Debug-only генератор не входить до `Wsi.sln` і не є частиною release-збірки сервера.
+## Збірка
 
-### Реєстр тихих пропусків етапу 4
+```bash
+dotnet build Wsi.slnx -p:EnforceCodeStyleInBuild=true
+```
 
-| Файл:рядок | Що перевірялося | Що бракувало/стало замість пропуску |
-|---|---|---|
-| `tests/Wsi.Tests/FeatureTests.cs:422` | витяг тексту з PDF | раніше `pdftotext` у `PATH`; замінено на `PdfText.Extract(bytes)` через PdfPig |
-| `tests/Wsi.Tests/FeatureTests.cs:479` | створення бекапу та перевірка відновлюваності дампа | раніше `pg_dump`/`pg_restore` у `PATH`; замінено на явний пошук через `ToolLocator` і падіння тесту при відсутності |
+Попередження — помилки (`TreatWarningsAsErrors`), тож збірка є і lint-бар'єром. Без `EnforceCodeStyleInBuild` правила `IDE0051`,
+`IDE0052`, `IDE0060` з `.editorconfig` у CLI не спрацьовують. Рішення — `Wsi.slnx` (файла `Wsi.sln` немає). Образ Docker збирає й
+доставляє на сервер власник (`push-image.ps1`).
 
-Інші знайдені `return;` не є пропусками перевірки: `TestSupport.cs:355` завершує очікування хелпера після виконання умови, а `HealthDatabaseTests.cs:86` завершує очікуване відновлення після перевірки типу події. Вони не приховують відсутність вимірюваного результату тесту.
+## Docker-launcher `pg-tool` (Windows)
+
+На Windows клієнтських інструментів PG 17 немає, тому `ToolLocator` запускає їх у тестовому PostgreSQL-контейнері через
+`tools/pg-tool/publish/pg-tool.exe`. Тестовий код копіює лише EXE, тож потрібна single-file публікація (звичайний apphost без сусіднього
+DLL завершується з кодом `-2147450726`):
+
+```powershell
+dotnet publish tools/pg-tool/pg-tool.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o tools/pg-tool/publish
+```
+
+## Фікстури зображень і R-0-скан
+
+- Фікстури `tests/Wsi.Tests/assets/images` закомічені (походження — `README.md` у тій теці). Відтворення: `dotnet run --project tools/images/make-fixtures.csproj` (проєкт не входить до `Wsi.slnx`).
+- Скан R-0 у `tests/` знаходить `return;` у polling-хелпері `TestSupport` і в очікуванні відновлення `HealthDatabaseTests`: це вихід після виконаної умови, а не пропуск перевірки. Порожні `catch` лишаються лише в teardown тимчасових ресурсів (`TestSupport.cs`, `AttachmentTests.cs`) — дозволений власником виняток.
+- Linux: `start-tests.sh` (поруч із каталогом `wsi-server`) піднімає `tests/compose.tests.yaml` і запускає `dotnet test`; потрібні клієнтські інструменти PG 17 у `PATH`.

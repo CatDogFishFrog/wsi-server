@@ -7,7 +7,7 @@
           │  HTTP/JSON (Server API 1.0.0) + SSE
           ▼
 ┌──────────────────────────── Wsi.Api (ASP.NET Core) ────────────────────────────┐
-│ ErrorMiddleware → gzip → RequestContext (X-Contract-Version, X-Client-Id) → Auth │
+│ ErrorMiddleware → gzip → RequestContext → Authentication → Authorization         │
 │ Endpoints (minimal API) · SSE · OpenAPI з маршрутів                              │
 └───────────────┬─────────────────────────────────────────────────────────────────┘
                 ▼
@@ -34,7 +34,8 @@
 ## 2. Модель даних
 
 Усі синхронізовані сутності лежать в **одній таблиці `entities`** (документна модель): колонки службових полів + `data jsonb`
-з полями сутності Server API (розділ 5).
+з полями сутності Server API (розділ 5). Окремі таблиці на тип сутності не потрібні: документна модель спрощує sync, tombstone, кошик і
+додавання полів; зміст даних і правила цілісності перевіряє застосунок у транзакції.
 
 | Колонка | Зміст |
 |---|---|
@@ -64,6 +65,9 @@
 - Кожен запис — транзакція, що першою бере **глобальний `pg_advisory_xact_lock`** (`PgStore.WriteLockKey`). Записи
   серіалізуються, тому порядок `rev` збігається з порядком коміту (курсор `since` не пропускає записи), а перевірка
   конфліктів не змагається сама з собою. Читання (`ReadAsync`) — `REPEATABLE READ READ ONLY`, без замка.
+- **Шар даних** (`PgStore`): запити й транзакції написані напряму через Npgsql і керований SQL, без EF Core; міграції застосовує власний
+  `MigrationRunner` (`schema_migrations`, advisory-замок). Це дає детермінований порядок ревізій і повний контроль над транзакціями;
+  заміна шару йде через порти сховища (`IStore`/`IReadTx`/`ITx`). План переходу на EF Core 10 — розд. 5.4 ТЗ та `EF-CORE-MIGRATION.md`.
 - **Одна мутація — одна транзакція.** Помилка мутації відкочує лише її; інші мутації пакета застосовуються.
 - `EntityWriter` — єдине місце створення/зміни рядків: виділяє `rev`, пише історію (поле-за-полем; для
   `attributes` — по ключах `attributes.<defId>`), додає до `Changed`. Історію не пишуть `stockEntry`/`stockOperation`.
@@ -130,27 +134,65 @@
 
 `jobs` у PostgreSQL; `JobRunner` (2 воркери) бере завдання `FOR UPDATE SKIP LOCKED`, до 3 спроб із експоненційною
 паузою, при старті повертає `running → queued` (відновлення після збою). Обробники: `import`, `attachment_processing`,
-`backup` (`pg_dump -Fc`, ротація лише запланованих копій). `MaintenanceService`: розклад бекапів (cron у `TZ`), щогодини —
+`backup` (`pg_dump -Fc`, ротація лише запланованих копій). `MaintenanceService` (цикл раз на 20 с): розклад бекапів (cron у `TZ`), щогодини —
 очищення кошика, старих мутацій (200 днів), outbox, jobs, імпортів.
 
 ## 9. Авторизація
 
 Один спільний пароль (`APP_PASSWORD`). `POST /auth/login` → випадковий токен 256 біт; у БД зберігається SHA-256 токена
-та відбиток пароля. Зміна пароля змінює відбиток → усі старі токени недійсні. Порівняння пароля сталочасове; 5 невдалих
-входів/хв з однієї адреси → `429` + `Retry-After`. Порт `IAuthenticator` дозволяє замінити схему.
+та відбиток пароля. Зміна пароля змінює відбиток → усі старі токени недійсні. Порівняння пароля сталочасове. Порт
+`IAuthenticator` дозволяє замінити схему.
+
+**Secure-by-default.** Авторизація визначається метаданими ендпоінта, а не шляхом: схема `Bearer` (`BearerHandler`) читає
+`Authorization: Bearer`, перевіряє токен через `IAuthenticator` і кладе його в `HttpContext.Items["token"]` (для `logout`);
+`FallbackPolicy` вимагає автентифікованого користувача для всього, що явно не позначено `.AllowAnonymous()`. Публічні лише
+`GET /healthz`, `GET /api/v1/meta`, `POST /api/v1/auth/login`. Відсутній або недійсний токен → `401 unauthorized`
+(`application/problem+json`); невідомий шлях без токена теж `401`, з токеном — `404 not_found`. Перевірки за рядком шляху немає, тож
+регістр шляху (`/API/V1/…`) і завершальний `/` на авторизацію не впливають.
+
+**Обмеження спроб входу:** 5 невдалих за хвилину з IP TCP-з'єднання → `429` + `Retry-After`. Застарілі записи чистяться при
+кожному вході; словник обмежений 10 000 адрес, а при заповненні новий невдалий вхід явно отримує `429`. `X-Forwarded-For` не
+враховується (за зворотним проксі клієнти ділять ліміт).
 
 ## 10. HTTP-шар
 
-Помилки — `application/problem+json` з `code` (Server API 14). `X-Contract-Version` з іншою major → 426. Токен — `Authorization: Bearer`.
-`X-Client-Id`/`X-Device-Name` (percent-encoded UTF-8) потрапляють у журнали та історію. JSON віддається без екранування
-кирилиці. gzip для JSON/CSV. OpenAPI (`/openapi/v1.json`) будується з маршрутів у рантаймі.
+Конвеєр: `ErrorMiddleware` → стиснення → `RequestContextMiddleware` → `UseAuthentication` → `UseAuthorization` → ендпоінти.
+
+- Помилки — `application/problem+json` з `code` (ТЗ, Додаток C); помилки пишуть через спільний `Problem.WriteAsync` (його ж
+  використовують `BearerHandler` і `/healthz`: `503 service_unavailable` при недоступній БД).
+- `RequestContextMiddleware`: `X-Contract-Version` (необов'язковий; якщо є — `MAJOR.MINOR.PATCH`, інакше `400`; інший major →
+  `426` із `serverContractVersion`), `X-Client-Id` (необов'язковий; якщо є — UUID, інакше `400`), `X-Device-Name`
+  (percent-encoded UTF-8). `clientId`, `deviceName`, `X-Client-Platform`, `X-Client-Version` і `traceId` потрапляють у
+  структурований scope логу й історію (керуючі символи видаляються, довжина платформи й версії — до 64).
+- Відповіді з вмістом вкладень мають `Content-Security-Policy: sandbox; default-src 'none'`, `nosniff`, `Cache-Control`, `ETag`.
+- JSON віддається без екранування кирилиці; gzip для JSON/CSV; CORS вимкнено (нативні клієнти).
+- OpenAPI (`/openapi/v1.json`) будується з маршрутів у рантаймі й вимагає Bearer.
 
 ## 11. Конфігурація і старт
 
-Типізовані налаштування `WsiOptions` читаються один раз із змінних середовища (`WsiHost.LoadOptions`). Послідовність старту
+Типізовані налаштування `WsiOptions` читаються один раз із змінних середовища (`WsiHost.LoadOptions`) після валідації
+`WsiConfigValidator` (правила — ТЗ, Додаток B): усі помилки збираються разом, процес завершується кодом `78`. Далі `Program.Main`
+чекає на PostgreSQL до `DB_STARTUP_TIMEOUT_SECONDS` (код `70`, якщо БД недосяжна) і лише потім будує хост. Послідовність старту
 (`StartupService`, до того як Kestrel почне слухати): міграції → `instanceId`/`epoch` → seed (один раз) → очищення застарілих
 токенів → завантаження `CatalogModel` → доставка недоставлених подій. Логи — JSON у stdout (`traceId`, `clientId`, `deviceName`).
+Секрети (пароль, токени, `Authorization`) у лог не потрапляють.
 
-## 12. Обмеження
+## 12. Етикетки (PDF)
+
+`LabelPdfRenderer` (порт `ILabelRenderer`) формує PDF 1.4 власним записувачем (`PdfDocument`, `TrueTypeFont`): шрифт Noto Sans
+вбудовується повністю, QR — векторний (матриця з QRCoder). Так немає системної залежності від нативного рендера (QuestPDF/Skia
+свідомо не використовуються). Обмеження: звичайний текст без складного шейпінгу й кернінгу; PDF ≈ 0.5 МБ через повний шрифт.
+
+## 13. Розгортання (Docker)
+
+- `compose.yaml`: сервіси `db` (PostgreSQL) і `api`; `api` стартує після `db` у стані `healthy`; обидва `restart: unless-stopped`
+  і мають `mem_limit`; платформа `linux/amd64`. База назовні не публікується; клієнти ходять на `HTTP_PORT` сервісу `api`.
+- Дані — bind-mount-и `./data/postgres`, `./data/files`, `./data/backups`. Контейнер `api` працює від `APP_UID:APP_GID` (власник
+  `data/files` і `data/backups`); `data/backups` змонтовано в `db` лише для читання (процедура `RESTORE.md`).
+- Образ `api` — `wsi-server:<Version з Wsi.Api.csproj>`: SDK-етап збирає `linux-x64`, runtime-етап містить `postgresql-client-17`
+  (`pg_dump`). Базові образи й PostgreSQL закріплені за digest. Healthcheck — `dotnet Wsi.Api.dll --healthcheck`.
+- Ліміти пам'яті, тюнінг PostgreSQL, `start_period` і їхні виміри — `KNOWLEDGE.md`; крок за кроком запуск — `README.md`.
+
+## 14. Обмеження
 
 Один екземпляр сервера (глобальний замок запису, in-memory пошук і SSE-хаб). Це свідомий вибір для домашнього сценарію.

@@ -91,7 +91,15 @@
 | `data/files` | Вкладення (фото, документи), мініатюри, службовий файл `epoch`. |
 | `data/backups` | Резервні копії бази: `wsi-РРРРММДД-ГГммсс.dump`. |
 
-Перезапуск контейнерів (`docker compose restart`, перезавантаження сервера) дані не втрачає.
+Перезапуск контейнерів (`docker compose restart`, перезавантаження сервера) дані не втрачає. Після перезавантаження сервера
+обидва сервіси стартують самі (`restart: unless-stopped`).
+
+## Ресурси
+
+Типові ліміти в `compose.yaml` розраховані на мінімальну платформу (від 1 ГБ RAM): `mem_limit` для `api` і `db` та параметри
+PostgreSQL у `command:` сервісу `db` (`shared_buffers`, `effective_cache_size`, `work_mem`, `maintenance_work_mem`,
+`max_connections`). Пул з'єднань API (30) менший за `max_connections`. На потужнішій машині збільшіть `mem_limit` і ці параметри
+пропорційно та виконайте `docker compose up -d`; значення за замовчуванням і виміри — `KNOWLEDGE.md`.
 
 ## Резервні копії
 

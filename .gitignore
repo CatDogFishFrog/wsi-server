@@ -8,3 +8,7 @@ TestResults/
 *.user
 .github/
 sixlabors.lic
+*.exe
+*.pdb
+*.dll
+*.bin

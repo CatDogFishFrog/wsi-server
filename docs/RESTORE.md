@@ -101,7 +101,7 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SEL
 2. Створіть каталоги: `mkdir -p data/postgres data/files data/backups`.
 3. Скопіюйте дамп у `data/backups/`, а `data/files` — зі своєї копії (крок 5).
 4. Запустіть тільки базу: `docker compose up -d db` (перший запуск ініціалізує порожню базу).
-5. Виконайте кроки 3–4 вище, потім `docker compose up -d --build`.
+5. Виконайте кроки 3–4 вище, потім запустіть решту: `docker compose up -d --no-build` (образ доставлено власником; `--build` — лише для збірки з вихідного коду, див. «Оновлення сервера» в `README.md`).
 
 ## Якщо щось пішло не так
 
