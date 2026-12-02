@@ -5,19 +5,18 @@
 | Файл | Призначення |
 |---|---|
 | `Program.cs` + `make-fixtures.csproj` | Малі фікстури для тестів (`tests/Wsi.Tests/assets/images`), залежить від ImageSharp (борг — `docs/TECH-DEBT.md`). |
-| `make-corpus.sh` | Корпус для спайку етапу 6 (IMG-2, завдання 6.1): великі файли, **не в git** (`tools/images/corpus/` в `.gitignore`). |
+| `make-corpus.ps1` | Корпус для спайку етапу 6 (IMG-2, завдання 6.1): великі файли, **не в git** (`tools/images/corpus/` в `.gitignore`). |
 
 ## Корпус: запуск
 
-Потрібні: bash (Linux, WSL або Git Bash), ImageMagick (`magick` v7 або `convert` v6 з підтримкою png/jpeg/webp/gif/bmp), GNU `gzip`, `od`, `sha256sum`.
-Windows: `winget install ImageMagick.ImageMagick`, далі з Git Bash:
+Потрібні: PowerShell 7 (`pwsh`) і ImageMagick 7 (`winget install ImageMagick.ImageMagick`; `magick` має бути в `PATH`). Більше нічого: PNG-«бомбу» скрипт збирає сам.
 
 ```
-bash tools/images/make-corpus.sh [ВИХІДНА_ТЕКА]
+pwsh tools/images/make-corpus.ps1 [-OutDir ТЕКА] [-HeicDir ТЕКА] [-BombSide 30000]
 ```
 
-Триває ≈ 40 с, займає ≈ 250 МБ. Вихід детермінований для однієї збірки ImageMagick (фіксований `-seed`); кожен файл після запису перевіряється, скрипт зупиняється на першій розбіжності.
-HEIC беруться з `tests/Wsi.Tests/assets/images` (`HEIC_DIR`), розмір «бомби» — `BOMB_SIDE` (типово 30000).
+Триває ≈ 35 с, займає ≈ 70 МБ. Вихід детермінований для однієї збірки ImageMagick (фіксований `-seed`); кожен файл після запису перевіряється, скрипт зупиняється на першій розбіжності.
+HEIC беруться з `tests/Wsi.Tests/assets/images` (`-HeicDir`).
 
 ## Корпус: вміст
 
@@ -31,7 +30,7 @@ HEIC беруться з `tests/Wsi.Tests/assets/images` (`HEIC_DIR`), розм�
 | `heic1…4.heic` | Копії файлів власника: два по 50 Мп, два по 12,6 Мп. |
 | `jpeg-truncated.jpg` | Половина 12-Мп JPEG: заголовок цілий, дані обірвані. |
 | `not-an-image.jpg` | Текст з розширенням `.jpg`. |
-| `png-bomb.png` | 30000×30000 RGB, однотонний, ≈ 2,6 МБ; розпаковано ≈ 2,7 ГБ («бомба декомпресії»). Збирається вручну, бо ImageMagick такий розмір не тримає. |
+| `png-bomb.png` | 30000×30000 RGB, однотонний, ≈ 2,6 МБ; розпаковано ≈ 2,7 ГБ («бомба декомпресії»). Збирається вручну (C# через `Add-Type`), бо ImageMagick такий розмір не тримає. |
 
 `manifest.tsv` — таблиця очікувань (розмір збережений/після орієнтації, альфа, кадри, байти). `SHA256SUMS` — для перевірки після копіювання.
 
