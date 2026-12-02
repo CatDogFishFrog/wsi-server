@@ -12,3 +12,5 @@ sixlabors.lic
 *.pdb
 *.dll
 *.bin
+/tools/images/corpus/
+*.heic
