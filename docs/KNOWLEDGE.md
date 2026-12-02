@@ -41,6 +41,7 @@
 | PostgreSQL client у образі API | 17.12 | Пакет `postgresql-client-17` із PGDG (див. «Docker і образ»); `pg_dump --version` у контейнері `api` → 17.12. |
 | `Npgsql` | 10.0.4 | Прямий пакет `Wsi.Infrastructure`. |
 | `QRCoder` | 1.9.0 | Прямий пакет `Wsi.Infrastructure`. |
+| [NetVips](https://www.nuget.org/packages/NetVips) | 3.2.0 | Заплановано; ще не додано до проєкту. Див. [IMG-2](../02-SERVER-FIX-TZ.md#44-обробка-зображень). |
 | `PdfPig` | 0.1.16 | Лише `Wsi.Tests` (текст PDF); Apache-2.0. |
 | `SixLabors.ImageSharp` | 4.1.4 | Прямий пакет; тимчасово за рішенням власника, видалити на етапі 7 (`TECH-DEBT.md`). |
 | `Microsoft.NET.Test.Sdk` | 18.12.0 | Тестовий проєкт. |
@@ -115,20 +116,139 @@
 
 ## Вибір бібліотеки зображень (IMG-2): таблиця критеріїв
 
+### Базовий прогін ImageSharp (6.3)
+
+2026-12-02, `homeserver`, Intel Core 2 Duo T7700 @ 2,40 ГГц, .NET 10.0.15. `wsi-server:1.0.2`, локальний ID образу `sha256:5048072a8f9d9a32334b150641efe3e77acea02cef69f0edd056c8e55ac72e01`; SHA-256 ImageSharp 4.1.4 збігається зі збіркою репозиторію: `f3df0ff546c4d2ac267eb3f43593e6c6543c8ed600137da3d56dc00c4fe4262c`. `sha256sum -c SHA256SUMS` у `/tmp/imgspike` підтвердив усі 17 файлів; SHA-256 самого списку: `0fd20bc1998c4354e0a73712cc58c6e6cb8ec061d76f70cea9a85fe45ac5bc6b`.
+
+Артефакти на сервері: `/tmp/imgsharp-baseline.xMcFRX/{Probe.cs,Probe.dll,Probe.runtimeconfig.json,SixLabors.ImageSharp.dll,System.IO.Hashing.dll,run.sh,baseline.log,corrected.log}`. `corrected.log` замінює рядки PNG та обрізаного JPEG з першого логу: у початковому стенді бракувало `System.IO.Hashing` 8.0.0. Режим `run` виконує вилучений без зміни алгоритму блок із [Processing.cs](../src/Wsi.Infrastructure/Processing.cs): один кадр, RGBA, `AutoOrient`, Lanczos3, скан альфи, JPEG Q82 або PNG. Це не повний `AttachmentProcessingHandler`: без БД, сховища застосунку та оновлення сутності; коди повернення належать стенду. Режим `limit` є окремою прямою пробою бібліотеки, не поведінкою застосунку.
+
+Один послідовний вимір на файл. Окремі контейнери `docker run --pull never --network none --read-only --memory 384m --memory-swap 384m --cpus 1 --pids-limit 48`, без capabilities, з `no-new-privileges`, входом лише для читання й `/out` у tmpfs 32 МіБ. `timeout -k 1` на 60 с для звичайних файлів і 8 с для великого PNG. Wall включає запуск і вихід контейнера; CPU і peak RSS звітує процес .NET (`TotalProcessorTime`, `PeakWorkingSet64`), з його стартом та перевіркою заголовків виходу. Це не вимір усієї cgroup.
+
+| Файл | Розмір після EXIF | Вихід 256 / 1024 | Wall, мс | CPU, мс | Peak RSS, KiB |
+|---|---|---|---:|---:|---:|
+| `jpeg-12mp-orient-1.jpg` | 4000×3000 | JPEG 256×192 / 1024×768 | 10579 | 9728 | 107028 |
+| `jpeg-12mp-orient-3.jpg` | 4000×3000 | JPEG 256×192 / 1024×768 | 10708 | 9886 | 142848 |
+| `jpeg-12mp-orient-6.jpg` | 3000×4000 | JPEG 192×256 / 768×1024 | 11062 | 10248 | 142896 |
+| `jpeg-12mp-orient-8.jpg` | 3000×4000 | JPEG 192×256 / 768×1024 | 10738 | 9920 | 142624 |
+| `jpeg-50mp.jpg` | 8192×6144 | JPEG 256×192 / 1024×768 | 34580 | 31962 | 263712 |
+| `png-alpha.png` | 3000×2000 | PNG 256×171 / 1024×683 | 5150 | 4631 | 89268 |
+| `png-opaque.png` | 3000×2000 | JPEG 256×171 / 1024×683 | 5838 | 5183 | 85752 |
+| `webp-12mp.webp` | 4000×3000 | JPEG 256×192 / 1024×768 | 12131 | 10992 | 144944 |
+| `gif-animated-3-frames.gif` | 640×480 | JPEG 256×192 / 640×480 (без збільшення) | 1321 | 868 | 56528 |
+| `bmp-24bit.bmp` | 2000×1500 | JPEG 256×192 / 1024×768 | 3511 | 3017 | 72340 |
+| `heic1.heic` | — | `UnknownImageFormatException` | 751 | 247 | 41004 |
+| `heic2.heic` | — | `UnknownImageFormatException` | 700 | 239 | 40752 |
+| `heic3.heic` | — | `UnknownImageFormatException` | 697 | 225 | 40756 |
+| `heic4.heic` | — | `UnknownImageFormatException` | 673 | 226 | 41052 |
+| `not-an-image.jpg` | — | `UnknownImageFormatException` | 659 | 222 | 40480 |
+| `jpeg-truncated.jpg` | 4000×3000 | PNG 256×192 / 1024×768; декодер прийняв обрізаний файл | 7575 | 6710 | 105496 |
+| `png-bomb.png` | — | `137`, `OOMKilled=true`, `wrapper_alive=yes` | 1110 | — | — |
+
+Контроль часу: `timeout -k 1 1` для EXIF-6 → `124`, `OOMKilled=false`, `wrapper_alive=yes`, 1434 мс wall. Окремий ручний `kill -9` не виконувався. Прямий `Image.Identify` і пробний поріг 60 000 000 пікселів: PNG 30 000×30 000 відхилено (`3`, 726 мс wall, 273 мс CPU, 45344 KiB RSS); JPEG 8192×6144 пропущено (`0`, 735 мс wall, 254 мс CPU, 40888 KiB RSS). У поточному процесорі немає такої перевірки; незахищеного запуску поза cgroup не було. Успішні запуски підтверджують сумісність виміряного шляху з цим CPU. Напрям поворотів EXIF і вміст кадру не звіряли попіксельно; метрики для примусово завершених процесів недоступні. libvips не запускали.
+
 Заповнюється по ходу етапу 6 (`02-SERVER-FIX-TASKS.md`, 6.2). Критерії — ТЗ, IMG-2 (усі обов'язкові). Вердикт — лише «проходить» / «не проходить» (без «частково»), з фактом і датою вимірювання. `⏳ N` — ще не виміряно; N — підзадача, яка це заповнює. Кандидат B не досліджується, якщо A проходить усе (6.6.2).
+
+### Пакети libvips (6.3.1)
+
+02.12.2026, `main@homeserver`: чистий одноразовий `docker run --rm` з `debian:13-slim` (Debian 13.8, amd64, digest `sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0`). Після `apt-get update` виконано симуляцію та встановлення `apt-get install -y --no-install-recommends libvips-tools libheif-plugin-libde265`. APT: 133 нові пакети, 0 оновлено, 46.8 MB архівів, 157 MB додаткового дискового простору за оцінкою APT. `du -sx -B1 /usr`: 81 199 104 → 232 378 368 байтів (приріст 151 179 264 байти; не розмір шару Docker). `vips --version`: `vips-8.16.1`; версії пакетів: `libvips-tools` — `8.16.1-1+deb13u2`, `libheif-plugin-libde265:amd64` — `1.23.6-2~deb13u1`. Формати й декодування не перевіряли.
+
+Повний список доданих пакетів із різниці відсортованих знімків `dpkg-query -W` (`comm --check-order -13`; кількість збігається з APT):
+
+```text
+adduser, dirmngr, fontconfig, fontconfig-config, fonts-dejavu-core, fonts-dejavu-mono
+gnupg, gnupg-l10n, gpg, gpg-agent, gpgconf, gpgsm, imagemagick-7-common
+libaec0:amd64, libarchive13t64:amd64, libassuan9:amd64, libatomic1:amd64, libbrotli1:amd64
+libcairo-gobject2:amd64, libcairo2:amd64, libcfitsio10t64:amd64, libcgif0:amd64, libcom-err2:amd64
+libcurl3t64-gnutls:amd64, libcurl4t64:amd64, libdatrie1:amd64, libdav1d7:amd64, libde265-0:amd64
+libdeflate0:amd64, libexif12:amd64, libexpat1:amd64, libffi8:amd64, libfftw3-double3:amd64
+libfontconfig1:amd64, libfreetype6:amd64, libfribidi0:amd64, libgcrypt20:amd64, libgdk-pixbuf-2.0-0:amd64
+libgdk-pixbuf2.0-common, libglib2.0-0t64:amd64, libgnutls30t64:amd64, libgomp1:amd64, libgpg-error0:amd64
+libgpgme11t64:amd64, libgpgmepp6t64:amd64, libgraphite2-3:amd64, libgssapi-krb5-2:amd64, libharfbuzz0b:amd64
+libhdf5-310:amd64, libheif-plugin-dav1d:amd64, libheif-plugin-libde265:amd64, libheif1:amd64, libhwy1t64:amd64
+libidn2-0:amd64, libimagequant0:amd64, libimath-3-1-29t64:amd64, libjbig0:amd64, libjpeg62-turbo:amd64
+libjxl0.11:amd64, libk5crypto3:amd64, libkeyutils1:amd64, libkrb5-3:amd64, libkrb5support0:amd64
+libksba8:amd64, liblcms2-2:amd64, libldap2:amd64, liblerc4:amd64, liblqr-1-0:amd64, libltdl7:amd64
+libmagickcore-7.q16-10:amd64, libmatio13:amd64, libncursesw6:amd64, libnghttp2-14:amd64, libnghttp3-9:amd64
+libngtcp2-16:amd64, libngtcp2-crypto-gnutls8:amd64, libnpth0t64:amd64, libnspr4:amd64, libnss3:amd64
+libopenexr-3-1-30:amd64, libopenjp2-7:amd64, libopenslide0, libp11-kit0:amd64, libpango-1.0-0:amd64
+libpangocairo-1.0-0:amd64, libpangoft2-1.0-0:amd64, libpixman-1-0:amd64, libpng16-16t64:amd64
+libpoppler-glib8t64:amd64, libpoppler147:amd64, libpsl5t64:amd64, libpython3-stdlib:amd64
+libpython3.13-minimal:amd64, libpython3.13-stdlib:amd64, libraw23t64:amd64, libreadline8t64:amd64
+librsvg2-2:amd64, librtmp1:amd64, libsasl2-2:amd64, libsasl2-modules-db:amd64, libsharpyuv0:amd64
+libspng0:amd64, libssh2-1t64:amd64, libsz2:amd64, libtasn1-6:amd64, libthai-data, libthai0:amd64
+libtiff6:amd64, libunistring5:amd64, libvips-tools, libvips42t64:amd64, libwebp7:amd64, libwebpdemux2:amd64
+libwebpmux3:amd64, libx11-6:amd64, libx11-data, libxau6:amd64, libxcb-render0:amd64, libxcb-shm0:amd64
+libxcb1:amd64, libxdmcp6:amd64, libxext6:amd64, libxml2:amd64, libxrender1:amd64, media-types, netbase
+pinentry-curses, python3, python3-minimal, python3.13, python3.13-minimal, readline-common, shared-mime-info
+```
 Корпус для вимірювань: `tools/images/make-corpus.ps1`, опис файлів — `tools/images/README.md`.
 
-| № | Критерій (поріг) | A: libvips (Debian, процес `vipsthumbnail`/`vipsheader`) | B: Magick.NET (запасний) |
-|---|---|---|---|
-| 1 | Формати: JPEG, PNG, WebP, GIF (1-й кадр), BMP, HEIC/HEIF (у т. ч. iPhone/HEVC) | ⏳ 6.3.2, 6.3.3 | ⏳ 6.4 (лише якщо A не проходить) |
-| 2 | EXIF-орієнтація застосована; `width`/`height` — після орієнтації | ⏳ 6.3.3 | ⏳ 6.4 |
-| 3 | Мініатюри 256 і 1024: у квадрат, без збільшення, пропорції; JPEG Q≈82 або PNG при прозорості | ⏳ 6.3.3 | ⏳ 6.4 |
-| 4 | Працює на CPU без SSE4/AVX (запуск на сервері, Core 2 Duo) | ⏳ 6.3.7 | ⏳ 6.4 |
-| 5 | Пам'ять ≤ 300 МіБ на JPEG 50 Мп; 12 Мп ≤ 5 с; пам'ять великого HEIC 50 Мп — окремо | ⏳ 6.3.4 | ⏳ 6.4 |
-| 6 | Немає невиправлених відомих вразливостей на дату вибору | ⏳ 6.5 | ⏳ 6.5 |
-| 7 | Ліцензія дозволяє закрите приватне використання без платежів | ⏳ 6.5 / 6.6 | ⏳ 6.6 |
-| 8 | Збій/зависання декодера не валить сервер; таймаут ≈ 60 с і ліміт пам'яті | ⏳ 6.3.5, 6.3.6 | ⏳ 6.4 |
-| + | Зручність на Windows (тай-брейкер: тести без Docker, `IMAGE_TOOLS_DIR`) | ⏳ 6.6 | ⏳ 6.6 |
+Стовпець A нижче описує лише Debian 8.16.1; позначки очікування в стовпці B означають «не перевірено: пропущено за рішенням власника». Ціль міграції визначено в [IMG-2](../02-SERVER-FIX-TZ.md#44-обробка-зображень).
+
+| № | Критерій (поріг) | ImageSharp (базовий) | A: libvips (Debian, процес `vipsthumbnail`/`vipsheader`) | B: Magick.NET (запасний) |
+|---|---|---|---|---|
+| 1 | Формати: JPEG, PNG, WebP, GIF (1-й кадр), BMP, HEIC/HEIF (у т. ч. iPhone/HEVC) | не проходить: 4 HEIC відхилено, 02.12.2026 | проходить: усі формати корпусу декодовано, 4/4 HEIC, GIF у типовому однокадровому режимі, 02.12.2026 | ⏳ 6.4 (лише якщо A не проходить) |
+| 2 | EXIF-орієнтація застосована; `width`/`height` — після орієнтації | ⏳ попіксельна звірка | ⏳ попіксельна звірка; EXIF 6/8 дали 192×256 і 768×1024, 02.12.2026 | ⏳ 6.4 |
+| 3 | Мініатюри 256 і 1024: у квадрат, без збільшення, пропорції; JPEG Q≈82 або PNG при прозорості | ⏳ 6.3 | проходить на валідних звичайних файлах: GIF 640×480 при 1024, альфа PNG, непрозорий PNG → JPEG Q82, 02.12.2026 | ⏳ 6.4 |
+| 4 | Працює на CPU без SSE4/AVX (запуск на сервері, Core 2 Duo) | проходить: серверний базовий прогін, 02.12.2026 | проходить: T7700, vips-8.16.1, без SIGILL, 02.12.2026 | ⏳ 6.4 |
+| 5 | Пам'ять ≤ 300 МіБ на JPEG 50 Мп; 12 Мп ≤ 5 с; пам'ять великого HEIC 50 Мп — окремо | не проходить: JPEG 12 Мп ≥ 10,57 с, 02.12.2026 | проходить: JPEG 50 Мп ≤ 51 780 KiB, JPEG 12 Мп ≤ 1,19 с на мініатюру, HEIC 50 Мп ≤ 274 624 KiB, 02.12.2026 | ⏳ 6.4 |
+| 6 | Немає невиправлених відомих вразливостей на дату вибору | проходить у межах перевірки пакета 4.1.4: 0 збігів, 02.12.2026 | не проходить: CVE-2026-6491 відкрита для перевіреної Debian 8.16.1, 02.12.2026; 8.19.0 та її залежності не перевірено | Не перевірено: 6.4 пропущено за рішенням власника |
+| 7 | Ліцензія дозволяє закрите приватне використання без платежів | ⏳ 6.5 / 6.6 | ⏳ 6.5 / 6.6 | ⏳ 6.6 |
+| 8 | Збій/зависання декодера не валить сервер; таймаут ≈ 60 с і ліміт пам'яті | ⏳ інтеграція | проходить у стенді: SIGKILL 137, таймаут 124, обгортка жива; cgroup 384 МіБ, піксельний поріг перевірено, 02.12.2026. Інтеграцію не перевіряли | ⏳ 6.4 |
+| + | Зручність на Windows (тай-брейкер: тести без Docker, `IMAGE_TOOLS_DIR`) | ⏳ 6.6 | ⏳ 6.6 | ⏳ 6.6 |
+
+### Висновок етапу 6 для власника
+
+- Виміряна Debian 8.16.1 працювала на T7700 без SIGILL; декодовано 4/4 HEIC з OnePlus, не iPhone. JPEG 12 Мп — до 1,19 с на мініатюру, HEIC 50 Мп — до 274 624 KiB. Ізоляцію перевірено лише в стенді; критерій 6 для Debian не пройдено.
+- Майбутній образ має містити libvips і залежності декодерів. Орієнтир Debian: 133 пакети, 46,8 МБ архівів, +151 179 264 байти в `/usr`. Розмір і склад цільового образу не виміряно.
+- Запуск CLI-варіанта на Windows без Docker не перевірено.
+- Власник визнав наявний спайк достатнім, прийняв залишковий ризик і погодив подальший перехід до етапу 7. Позначки очікування в матриці означають неперевірені критерії, не блокери; B не застосовується. Історична версія `libde265-0` лишається непідтвердженою. Додатковий аудит та збірку, встановлення й запуск 8.19.0 виключено з етапу 6; IMG-5 після міграції залишається чинним.
+
+### Серверний прогін libvips (6.3.2–6.3.7)
+
+02.12.2026, `main@homeserver`, логи в `/tmp/libvips-run.6ZGJMW/`. Одноразові `debian:13-slim`: 1 CPU, 384 МіБ без додаткового swap, 64 PID, лише читання корпусу, tmpfs 32 МіБ. `VIPS_CONCURRENCY=1`; таймаути заголовка 5 с, мініатюри 45 с, великого PNG 8 с, із додатковою 1 с до SIGKILL.
+
+У стовпцях 256 і 1024: **wall (мс) / CPU (мс) / peak RSS (KiB)**. CPU — сума user і system з GNU `time -v`. Кожна мініатюра має окремий запуск; wall не включає старт контейнера і `vipsheader`. Для приблизного порівняння з одним запуском ImageSharp на файл можна скласти два значення часу та взяти найбільший RSS, але межі заміру різні.
+
+| Файл | Розмір за `vipsheader` | Вихід 256 / 1024 | 256: wall / CPU / RSS | 1024: wall / CPU / RSS |
+|---|---|---|---:|---:|
+| `jpeg-12mp-orient-1.jpg` | 4000×3000 | JPEG 256×192 / 1024×768 | 250 / 240 / 40212 | 1130 / 1110 / 56548 |
+| `jpeg-12mp-orient-3.jpg` | 4000×3000 | JPEG 256×192 / 1024×768 | 240 / 240 / 39960 | 1110 / 1110 / 57508 |
+| `jpeg-12mp-orient-6.jpg` | 4000×3000 | JPEG 192×256 / 768×1024 | 240 / 230 / 39680 | 1190 / 1140 / 57300 |
+| `jpeg-12mp-orient-8.jpg` | 4000×3000 | JPEG 192×256 / 768×1024 | 240 / 230 / 39908 | 1110 / 1100 / 57260 |
+| `jpeg-50mp.jpg` | 8192×6144 | JPEG 256×192 / 1024×768 | 350 / 340 / 47468 | 790 / 780 / 51780 |
+| `png-alpha.png` | 3000×2000 | PNG 256×171 / 1024×683 | 560 / 550 / 51440 | 1260 / 1280 / 57168 |
+| `png-opaque.png` | 3000×2000 | JPEG 256×171 / 1024×683 | 390 / 390 / 45064 | 920 / 870 / 46272 |
+| `webp-12mp.webp` | 4000×3000 | JPEG 256×192 / 1024×768 | 300 / 310 / 36452 | 350 / 370 / 42136 |
+| `gif-animated-3-frames.gif` | 640×480 | JPEG 256×192 / 640×480 | 170 / 160 / 39060 | 130 / 120 / 37872 |
+| `bmp-24bit.bmp` | 2000×1500 | JPEG 256×192 / 1024×768 | 340 / 330 / 78416 | 700 / 690 / 77468 |
+| `heic1.heic` | 8192×6144 | JPEG 256×192 / 1024×768 | 7500 / 7430 / 274624 | 8200 / 8180 / 272248 |
+| `heic2.heic` | 8192×6144 | JPEG 256×192 / 1024×768 | 7240 / 7190 / 272736 | 8000 / 7950 / 271556 |
+| `heic3.heic` | 4096×3072 | JPEG 256×192 / 1024×768 | 2840 / 2820 / 155360 | 3380 / 3370 / 155376 |
+| `heic4.heic` | 4096×3072 | JPEG 256×192 / 1024×768 | 2800 / 2790 / 154540 | 3380 / 3290 / 155136 |
+| `not-an-image.jpg` | — (`1`) | `255` / `255` | 170 / 160 / 44904 | 180 / 170 / 44668 |
+| `jpeg-truncated.jpg` | 4000×3000 | JPEG 256×192 / 1024×768, із попередженням | 220 / 220 / 39360 | 1170 / 1120 / 55624 |
+| `png-bomb.png` | 30000×30000 | Таймаут `124` / `124` | 8010 / 7940 / 179492 | 8020 / 7910 / 194128 |
+
+- `6.3.2.log`: завантажувачі HEIF/JPEG/PNG/WebP/GIF; JPEG 256×192 із чотирьох HEIC власника (два 8192×6144, два 4096×3072).
+- `6.3.3.log`: SHA256 корпусу, 17 заголовків/спроб читання, 34 окремі виміри GNU `time -v` (час і RSS процесу, не cgroup). `vipsthumbnail -s '256x256>'` / `'1024x1024>'`, JPEG `[Q=82]`; 4-канальний sRGB або 2 канали в заголовку трактували як альфу для цього корпусу, без сканування пікселів. Псевдо-JPEG: заголовок `1`, мініатюри `255`. Обрізаний JPEG дав обидві мініатюри з попередженням. Попіксельно EXIF та перший кадр GIF не звіряли.
+- `6.3.5.log`, `6.3.5-strict.log`: SIGKILL `137`, таймаут `124`, обгортка жива; обрізаний JPEG повернув `0` навіть із суфіксом `[fail-on=truncated]`, тому перший сценарій завершився `1` на перевірці. `vips thumbnail --fail-on warning` відхилив його (`1`), валідний контроль пройшов (`0`).
+- `6.3.6.log`: пробний поріг 60 Мп через `vipsheader` відхилив 900 Мп PNG (`3`, 0,29 с, 34 264 KiB) і пропустив 50 Мп JPEG (`0`, 0,24 с, 35 796 KiB). Без піксельного порога PNG не відхилився одразу: обидва запуски зупинив таймаут (`124`, 8,01/8,02 с, 179 492/194 128 KiB, `6.3.3.log`). Вбудований ранній захист у цьому шляху не підтверджено; ліміт контейнера не знімали.
+- `6.3.7.log`: Core 2 Duo T7700 без SSE4/AVX; vips 8.16.1, без діагностики `Illegal instruction`.
+
+### Офіційний аудит вразливостей (6.5)
+
+02.12.2026. [Debian Security Tracker JSON](https://security-tracker.debian.org/tracker/data/json): перевірено `releases.trixie` для вихідних пакетів `vips`, `libheif`, `libde265`, включно зі статусами та версіями виправлень. Через SSH на `main@homeserver` у свіжому `debian:13-slim` (`--rm --pull never`, той самий локальний образ) виконано `apt-get update -qq` і `apt-get -s install --no-install-recommends libvips-tools libheif-plugin-libde265`. Симуляція нічого не встановила. Контейнери спайка видалені; симуляція підтверджує поточне розв’язання, а не історичний `dpkg-query`.
+
+| Вихідний пакет | Версія та джерело | Висновок для Trixie |
+|---|---|---|
+| [`vips`](https://security-tracker.debian.org/tracker/source-package/vips) | `8.16.1-1+deb13u2`: `libvips-tools` за 6.3.1; `libvips42t64` тієї ж версії за симуляцією | 27 записів; [CVE-2026-6491](https://security-tracker.debian.org/tracker/CVE-2026-6491) — `open`, `unimportant`, `local`, без версії виправлення; Tracker показує саме цю версію в stable і stable-security. ТЗ не передбачає винятку за пріоритетом чи локальністю; досяжність через WSI не встановлювали. |
+| [`libheif`](https://security-tracker.debian.org/tracker/source-package/libheif) | `1.23.6-2~deb13u1`: `libheif-plugin-libde265` за 6.3.1; `libheif1` і `libheif-plugin-dav1d` тієї ж версії за симуляцією | 93 записи; 17 `open` із тимчасовими ID, без версії виправлення; приклади: `TEMP-0000000-0A1CC5`, `TEMP-0000000-153207`. |
+| [`libde265`](https://security-tracker.debian.org/tracker/source-package/libde265) | `libde265-0` `1.0.15-1+deb13u2` за симуляцією; історична версія не підтверджена | 71 запис; для поточного розв’язання відкриті `CVE-2026-88373`, `TEMP-0000000-A338F9`, `TEMP-0000000-FE6BBE`. |
+
+[GitHub Advisory Database API](https://api.github.com/advisories?ecosystem=nuget&affects=SixLabors.ImageSharp%404.1.4&per_page=100): `ecosystem=nuget`, `affects=SixLabors.ImageSharp@4.1.4` → 0 збігів для точної версії базового пакета. Це не аудит усіх транзитивних залежностей і не змінює IMG-1. Magick.NET ще не тестували й не вибрали конкретний NuGet-пакет та версію для аудиту.
+
+Advisory CVE-2026-6491 вказує на уражені версії до 8.18.2 включно й описує застарілу ділянку, видалення якої планувалося у 8.19. У спайку не перевіряли збірку 8.19.0 та її залежності декодерів. Тригер 6.4 спрацював для Debian 8.16.1, але B виключено з обсягу. Історична версія `libde265-0` не підтверджена.
 
 ## Нюанси, які легко зламати
 
