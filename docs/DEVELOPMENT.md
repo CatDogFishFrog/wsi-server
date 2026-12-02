@@ -76,8 +76,12 @@ DLL завершується з кодом `-2147450726`):
 dotnet publish tools/pg-tool/pg-tool.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o tools/pg-tool/publish
 ```
 
+## Обробка зображень (NetVips)
+
+Мініатюри робить NetVips 3.2.0 поверх libvips. Windows: пакет `NetVips.Native.win-x64` підтягується сам, додаткових інструментів немає; вбудована libvips, імовірно, не читає HEIC і BMP, тож відповідні перевірки на Windows можуть падати (явно, не пропускаються). Linux: потрібна системна libvips ≥ 8.15 з HEVC і ImageMagick-завантажувачем (Ubuntu Noble: `sudo apt-get install libvips42t64 libde265-0`). Повна перевірка HEIC/BMP — у Docker-образі (`Dockerfile` ставить ці пакети). Налаштування й обмеження — `KNOWLEDGE.md`, «Обробка зображень (етап 7)».
+
 ## Фікстури зображень і R-0-скан
 
-- Фікстури `tests/Wsi.Tests/assets/images` закомічені (походження — `README.md` у тій теці). Відтворення: `dotnet run --project tools/images/make-fixtures.csproj` (проєкт не входить до `Wsi.slnx`).
+- Фікстури `tests/Wsi.Tests/assets/images` закомічені (походження — `README.md` у тій теці). Відтворення: `dotnet run --project tools/images/make-fixtures.csproj` (NetVips; проєкт не входить до `Wsi.slnx`; після порту з ImageSharp не запускався).
 - Скан R-0 у `tests/` знаходить `return;` у polling-хелпері `TestSupport` і в очікуванні відновлення `HealthDatabaseTests`: це вихід після виконаної умови, а не пропуск перевірки. Порожні `catch` лишаються лише в teardown тимчасових ресурсів (`TestSupport.cs`, `AttachmentTests.cs`) — дозволений власником виняток.
 - Linux: `start-tests.sh` (поруч із каталогом `wsi-server`) піднімає `tests/compose.tests.yaml` і запускає `dotnet test`; потрібні клієнтські інструменти PG 17 у `PATH`.

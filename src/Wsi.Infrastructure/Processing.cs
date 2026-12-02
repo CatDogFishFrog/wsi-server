@@ -3,19 +3,13 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
 using Wsi.Application;
 using Wsi.Domain;
 
 namespace Wsi.Infrastructure;
 
-/// <summary>Reads image metadata and generates 256/1024 px thumbnails (Server API sections 9.2-9.3).</summary>
-public sealed class AttachmentProcessingHandler(IStore store, FileStorage files, EntityWriter writer, RulesRegistry rules,
+/// <summary>Reads image metadata and generates 256/1024 px thumbnails (Server API sections 9.2-9.3) through <see cref="IImageProcessor"/>.</summary>
+public sealed class AttachmentProcessingHandler(IStore store, FileStorage files, EntityWriter writer, RulesRegistry rules, IImageProcessor images,
     ILogger<AttachmentProcessingHandler> log) : IJobHandler
 {
     public static readonly int[] Sizes = [256, 1024];
@@ -27,36 +21,33 @@ public sealed class AttachmentProcessingHandler(IStore store, FileStorage files,
         Entity? att = await store.ReadAsync(tx => tx.GetAsync(EntityTypes.Attachment, id), ct);
         if (att is null || !att.Live) return new JsonObject { ["skipped"] = true };
         string sha = att.Data.Str("sha256")!;
-        (int w, int h)? dims = null;
+        string source = files.BlobPath(sha);
+        if (!File.Exists(source)) throw new FileNotFoundException("Blob is missing", sha);
+
+        ImageInfo info;
+        IReadOnlyList<ThumbnailFile> made = [];
         try
         {
-            await using Stream stream = files.OpenBlob(sha) ?? throw new FileNotFoundException("Blob is missing", sha);
-            DecoderOptions options = new() { MaxFrames = 1 };
-            using Image<Rgba32> image = await Image.LoadAsync<Rgba32>(options, stream, ct);
-            image.Mutate(x => x.AutoOrient());
-            dims = (image.Width, image.Height);
-            bool alpha = HasTransparency(image);
-            foreach (int size in Sizes)
+            // Probe first: it rejects non-images and oversized images from the header, before any pixel is decoded.
+            info = await images.ProbeAsync(source, ct);
+            made = await images.MakeThumbnailsAsync(source, files.TempDir, id, Sizes, ct);
+            foreach (ThumbnailFile t in made)
             {
-                double scale = Math.Min(1.0, (double)size / Math.Max(image.Width, image.Height));
-                int tw = Math.Max(1, (int)Math.Round(image.Width * scale));
-                int th = Math.Max(1, (int)Math.Round(image.Height * scale));
-                using Image<Rgba32> thumb = scale < 1.0 ? image.Clone(x => x.Resize(tw, th, KnownResamplers.Lanczos3)) : image.Clone();
-                string ext = alpha ? "png" : "jpg";
-                string tmp = Path.Combine(files.TempDir, Guid.NewGuid().ToString("N") + ".thumb");
-                await using (FileStream o = File.Create(tmp))
-                {
-                    if (alpha) await thumb.SaveAsync(o, new PngEncoder(), ct);
-                    else await thumb.SaveAsync(o, new JpegEncoder { Quality = 82 }, ct);
-                }
-                foreach (string old in new[] { "jpg", "png" }) File.Delete(files.NewThumbPath(id, size, old));
-                File.Move(tmp, files.NewThumbPath(id, size, ext), true);
+                string other = t.Extension == "png" ? "jpg" : "png";
+                File.Move(t.Path, files.NewThumbPath(id, t.Size, t.Extension), true);
+                File.Delete(files.NewThumbPath(id, t.Size, other));
             }
         }
-        catch (Exception ex) when (ex is ImageFormatException or NotSupportedException or InvalidOperationException && ex is not FileNotFoundException)
+        catch (UnsupportedImageException ex)
         {
             log.LogInformation("Attachment {Id} is not a supported image ({Reason}); no thumbnail", id, ex.Message);
             return new JsonObject { ["thumbnail"] = false };
+        }
+        finally
+        {
+            // Files already moved are gone from the work directory; this removes what is left after a failure.
+            foreach (ThumbnailFile t in made)
+                try { File.Delete(t.Path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
 
         await store.WriteAsync(async tx =>
@@ -66,25 +57,13 @@ public sealed class AttachmentProcessingHandler(IStore store, FileStorage files,
             OpContext ctx = new() { Tx = tx, Actor = ActorContext.System("thumbnailer"), OccurredAt = tx.Now, Writer = writer, Rules = rules };
             await writer.ModifyAsync(ctx, e, d =>
             {
-                d["width"] = dims!.Value.w;
-                d["height"] = dims.Value.h;
+                d["width"] = info.Width;
+                d["height"] = info.Height;
                 d["hasThumbnail"] = true;
             });
             return 0;
         }, ct);
         return new JsonObject { ["thumbnail"] = true };
-    }
-
-    private static bool HasTransparency(Image<Rgba32> image)
-    {
-        bool found = false;
-        image.ProcessPixelRows(acc =>
-        {
-            for (int y = 0; y < acc.Height && !found; y++)
-                foreach (Rgba32 px in acc.GetRowSpan(y))
-                    if (px.A < 255) { found = true; break; }
-        });
-        return found;
     }
 }
 

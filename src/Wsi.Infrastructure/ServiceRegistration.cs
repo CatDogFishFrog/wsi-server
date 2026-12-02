@@ -70,6 +70,8 @@ public static class ServiceRegistration
 
         s.AddSingleton<ImportService>();
         s.AddSingleton<IJobHandler>(p => p.GetRequiredService<ImportService>());
+        s.AddSingleton<NetVipsImageProcessor>();
+        s.AddSingleton<IImageProcessor>(p => p.GetRequiredService<NetVipsImageProcessor>());
         s.AddSingleton<IJobHandler, AttachmentProcessingHandler>();
         s.AddSingleton<IJobHandler>(p => new BackupHandler(p.GetRequiredService<NpgsqlDataSource>(), connectionString,
             p.GetRequiredService<WsiOptions>(), p.GetRequiredService<ILogger<BackupHandler>>()));
@@ -83,6 +85,7 @@ public static class ServiceRegistration
 
         // Order matters: the startup service must finish migrations and seeding before the workers start.
         s.AddHostedService<StartupService>();
+        s.AddHostedService<ImageToolchainCheck>();
         s.AddHostedService<EpochWatermarkService>();
         s.AddHostedService<OutboxWorker>();
         s.AddHostedService<JobRunner>();

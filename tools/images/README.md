@@ -6,7 +6,7 @@
 
 | Файл | Призначення |
 |---|---|
-| `Program.cs` + `make-fixtures.csproj` | Малі фікстури для тестів (`tests/Wsi.Tests/assets/images`), залежить від ImageSharp (борг — `docs/TECH-DEBT.md`). |
+| `Program.cs` + `make-fixtures.csproj` | Малі фікстури для тестів (`tests/Wsi.Tests/assets/images`), працює на NetVips 3.2.0 (як і сервер); після порту з ImageSharp не запускався. |
 | `make-corpus.ps1` | Корпус для спайку етапу 6 (IMG-2, завдання 6.1): великі файли, **не в git** (`tools/images/corpus/` в `.gitignore`). |
 
 ## Корпус: запуск

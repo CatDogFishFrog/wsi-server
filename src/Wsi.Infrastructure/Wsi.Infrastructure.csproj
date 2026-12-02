@@ -8,7 +8,8 @@
   <ItemGroup>
     <PackageReference Include="Npgsql" />
     <PackageReference Include="QRCoder" />
-    <PackageReference Include="SixLabors.ImageSharp" />
+    <PackageReference Include="NetVips" />
+    <PackageReference Include="NetVips.Native.win-x64" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Wsi.Application\Wsi.Application.csproj" />

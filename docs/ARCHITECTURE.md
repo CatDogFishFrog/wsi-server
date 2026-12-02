@@ -21,7 +21,7 @@
                 ▼
 ┌──────────────────────────── Wsi.Infrastructure ─────────────────────────────────┐
 │ PgStore (Npgsql) · міграції · OutboxDispatcher + підписники · JobRunner          │
-│ FileStorage/BlobGc · мініатюри (ImageSharp) · PDF (власний) · pg_dump · Cron     │
+│ FileStorage/BlobGc · мініатюри (NetVips/libvips) · PDF (власний) · pg_dump · Cron     │
 └───────────────┬───────────────────────────────┬─────────────────────────────────┘
                 ▼                               ▼
           PostgreSQL 17                 файлова система (/data/files, /data/backups)
@@ -127,12 +127,16 @@
   (той самий id + вміст → 200), `Commit` blob, створення сутності. `isMain` для першого зображення, `sortOrder`.
 - `BlobGc` видаляє blob-и й мініатюри, на які не посилається жоден (навіть видалений) запис; працює під тим самим замком,
   тож не змагається із завантаженням. Викликається після `purge` та автоочищення кошика.
-- Мініатюри: job `attachment_processing` (після `AttachmentCreated`) — ImageSharp, EXIF-орієнтація, 256/1024 px без
-  збільшення, JPEG (з прозорістю — PNG); оновлює `width/height/hasThumbnail` (нова ревізія → клієнти дізнаються).
+- Мініатюри: job `attachment_processing` (після `AttachmentCreated`) — через порт `IImageProcessor` (NetVips/libvips), EXIF-орієнтація,
+  256/1024 px без збільшення, JPEG Q82 (з альфа-каналом — PNG); оновлює `width/height/hasThumbnail` (нова ревізія → клієнти дізнаються).
 
-### Обробка зображень: рішення етапу 6
+### Обробка зображень (етап 7)
 
-Поточна реалізація лишається на ImageSharp. Ціль міграції та вимога ізоляції збоїв декодера визначені в [IMG-2](../02-SERVER-FIX-TZ.md#44-обробка-зображень).
+- **Порт.** `IImageProcessor` (`Wsi.Application/Images.cs`): `ProbeAsync` (розміри після EXIF-орієнтації та альфа за заголовком, піксельний ліміт до декодування) і `MakeThumbnailsAsync` (файли у робочому каталозі). Помилки: `UnsupportedImageException` (вхідний файл: не зображення, формат, пошкоджене, завелике) і `ImageToolException` (бібліотека, версія, таймаут).
+- **Реалізація.** `NetVipsImageProcessor` (`Wsi.Infrastructure/ImageProcessing.cs`) — NetVips 3.2.0 у процесі API; один виклик за раз; ліміти й налаштування — `KNOWLEDGE.md`, «Обробка зображень (етап 7)». `ImageToolchainCheck` при старті пише в лог, чи libvips доступна; її відсутність не зупиняє сервер, а завдання обробки падають з явною помилкою (IMG-6: `PUT` оригіналу не залежить від обробки).
+- **Обробник.** `AttachmentProcessingHandler`: Probe → мініатюри в `FILES_DIR/tmp` → атомарне перенесення в `thumbs/` → нова ревізія з `width/height/hasThumbnail`. `UnsupportedImageException` → `hasThumbnail=false`; `ImageToolException` → завдання падає й повторюється.
+- **Ізоляція.** Декодер у процесі API: крах нативного коду не ізольовано (див. обмеження в `KNOWLEDGE.md`). Рішення про окремий процес не ухвалено.
+- **Образ.** libvips і декодер HEVC ставляться з Ubuntu Noble (`Dockerfile`); NetVips.Native на Linux не використовується.
 
 ## 8. Фонові завдання
 
