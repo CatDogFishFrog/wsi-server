@@ -136,7 +136,7 @@
 - **Реалізація.** `NetVipsImageProcessor` (`Wsi.Infrastructure/ImageProcessing.cs`) — NetVips 3.2.0 у процесі API; один виклик за раз; ліміти й налаштування — `KNOWLEDGE.md`, «Обробка зображень (етап 7)». `ImageToolchainCheck` при старті пише в лог, чи libvips доступна; її відсутність не зупиняє сервер, а завдання обробки падають з явною помилкою (IMG-6: `PUT` оригіналу не залежить від обробки).
 - **Обробник.** `AttachmentProcessingHandler`: Probe → мініатюри в `FILES_DIR/tmp` → атомарне перенесення в `thumbs/` → нова ревізія з `width/height/hasThumbnail`. `UnsupportedImageException` → `hasThumbnail=false`; `ImageToolException` → завдання падає й повторюється.
 - **Ізоляція.** Декодер у процесі API: крах нативного коду не ізольовано (див. обмеження в `KNOWLEDGE.md`). Рішення про окремий процес не ухвалено.
-- **Образ.** libvips і декодер HEVC ставляться з Ubuntu Noble (`Dockerfile`); NetVips.Native на Linux не використовується.
+- **Образ.** libvips, libheif і libde265 (декодер HEVC, вбудований у libheif) збираються з вихідників у стадії `vips` файлу `Dockerfile` і копіюються в `/usr/local/lib`; NetVips.Native на Linux не використовується.
 
 ## 8. Фонові завдання
 

@@ -24,7 +24,7 @@ public sealed class NetVipsImageProcessor(ILogger<NetVipsImageProcessor> log) : 
     /// <summary>JPEG quality of thumbnails.</summary>
     public const int JpegQuality = 82;
     private const int MinLibvipsMajor = 8;
-    private const int MinLibvipsMinor = 15;
+    private const int MinLibvipsMinor = 18;
 
     // Loaders that stay enabled; every other "untrusted" libvips loader (PDF, SVG, OpenSlide, ...) is blocked.
     // ImageMagick is allowed on purpose: libvips has no native BMP loader (BMP goes through magickload).

@@ -78,7 +78,7 @@ dotnet publish tools/pg-tool/pg-tool.csproj -c Release -r win-x64 --self-contain
 
 ## Обробка зображень (NetVips)
 
-Мініатюри робить NetVips 3.2.0 поверх libvips. Windows: пакет `NetVips.Native.win-x64` підтягується сам, додаткових інструментів немає; вбудована libvips, імовірно, не читає HEIC і BMP, тож відповідні перевірки на Windows можуть падати (явно, не пропускаються). Linux: потрібна системна libvips ≥ 8.15 з HEVC і ImageMagick-завантажувачем (Ubuntu Noble: `sudo apt-get install libvips42t64 libde265-0`). Повна перевірка HEIC/BMP — у Docker-образі (`Dockerfile` ставить ці пакети). Налаштування й обмеження — `KNOWLEDGE.md`, «Обробка зображень (етап 7)».
+Мініатюри робить NetVips 3.2.0 поверх libvips. Windows: пакет `NetVips.Native.win-x64` підтягується сам, додаткових інструментів немає; вбудована libvips, імовірно, не читає HEIC і BMP, тож відповідні перевірки на Windows можуть падати (явно, не пропускаються). Linux: потрібна libvips ≥ 8.18 з libheif (декодер HEVC libde265) і ImageMagick-завантажувачем; пакети Ubuntu Noble застарілі й не підходять — збирайте за стадією `vips` у `Dockerfile` (версії — реєстр у `KNOWLEDGE.md`). Повна перевірка HEIC/BMP — у Docker-образі. Налаштування й обмеження — `KNOWLEDGE.md`, «Обробка зображень (етап 7)».
 
 ## Фікстури зображень і R-0-скан
 

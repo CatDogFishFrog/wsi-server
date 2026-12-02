@@ -1,7 +1,7 @@
 using NetVips;
 
 // Generates the small test fixtures with NetVips (the same library the server uses). Not part of the product (R-0).
-// Requires libvips: on Windows the NetVips.Native.win-x64 package is restored automatically; on Linux install libvips42t64.
+// Requires libvips: on Windows the NetVips.Native.win-x64 package is restored automatically; on Linux use libvips 8.18 (the Docker image builds it, see Dockerfile).
 if (!ModuleInitializer.VipsInitialized)
 {
     Console.Error.WriteLine($"libvips is not available: {ModuleInitializer.Exception?.Message}");
